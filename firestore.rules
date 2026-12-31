@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function mine(uid) { return request.auth != null && request.auth.uid == uid; }
+    function text(d, k, n) { return d[k] is string && d[k].size() <= n; }
+
+    // Saves: only their owner can read or change them.
+    match /users/{uid}/accounts/{id} {
+      allow read, delete: if mine(uid);
+      allow create, update: if mine(uid) && id.size() <= 40
+        && request.resource.data.keys().hasOnly(['name', 'color', 'em', 'pw', 't', 'made', 'prog', 'save', 'sk'])
+        && request.resource.data.t is number
+        && text(request.resource.data, 'name', 20)
+        && text(request.resource.data, 'prog', 200000)
+        && text(request.resource.data, 'save', 500000)
+        && text(request.resource.data, 'sk', 500000);
+    }
+
+    // The duel list: players who are logged in can see it, and each one writes only their own place.
+    match /duels/{uid} {
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && request.query.limit <= 30;
+      allow delete: if mine(uid);
+      allow create, update: if mine(uid)
+        && request.resource.data.keys().hasOnly(['v', 'a', 't'])
+        && request.resource.data.t is number
+        && text(request.resource.data, 'a', 20000);
+    }
+  }
+}
