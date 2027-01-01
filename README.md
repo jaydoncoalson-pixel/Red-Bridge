@@ -4,6 +4,7 @@ A hard, turn-based 3D war game that runs in the browser. There are no dice: ever
 
 - A 50-battle campaign on Normal, Hard and Merciless
 - Endless flag defence and duels against training rivals
+- A friends list, and live friendly battles between two players
 - Units from Common to Mythic, with levels, stars, ascension and attachments
 
 ## Play it
@@ -18,7 +19,7 @@ Opening `index.html` by double-clicking it also starts the game, but without mus
 
 ## Accounts and saves
 
-Make an account with a username and password, then log in on any device to carry on where you left off. Logins use Firebase Authentication and saves are kept in Cloud Firestore. Each player can reach only their own save. The rules that enforce this are in `firestore.rules`, and have to be published in the Firebase console.
+Make an account with a username and password, then log in on any device to carry on where you left off. Logins use Firebase Authentication and saves are kept in Cloud Firestore. Each player can reach only their own save. The rules that enforce this are in `firestore.rules`, and have to be published in the Firebase console (Firestore Database, then Rules). Friends and friendly battles stay switched off until they are.
 
 Passwords can't be reset by email, because accounts have no email address.
 

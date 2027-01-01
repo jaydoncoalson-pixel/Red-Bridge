@@ -26,5 +26,75 @@ service cloud.firestore {
         && request.resource.data.t is number
         && text(request.resource.data, 'a', 20000);
     }
+
+    // ---- Friends and friendly battles ----
+    // A login's email is its username, so nobody can claim somebody else's name.
+    function signed() { return request.auth != null; }
+    function myName(n) { return request.auth.token.email == n + '@players.red-bridge-97e0a.firebaseapp.com'; }
+    function friendship(pair) { return get(/databases/$(database)/documents/friends/$(pair)).data; }
+    function pairOf(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+
+    // Finds a player by exact username. The list of names can't be read.
+    match /names/{name} {
+      allow get: if signed();
+      allow create, update: if signed() && myName(name)
+        && request.resource.data.keys().hasOnly(['uid', 'n'])
+        && request.resource.data.uid == request.auth.uid
+        && text(request.resource.data, 'n', 20)
+        && request.resource.data.n.lower() == name;
+      allow delete: if signed() && myName(name);
+    }
+
+    // A friend request, and the friendship once the other one says yes. Only those two can see it.
+    match /friends/{pair} {
+      allow read, delete: if signed() && request.auth.uid in resource.data.u;
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['u', 'by', 'ok', 'nm'])
+        && request.resource.data.u.size() == 2
+        && request.resource.data.u[0] < request.resource.data.u[1]
+        && pair == request.resource.data.u[0] + '_' + request.resource.data.u[1]
+        && request.auth.uid in request.resource.data.u
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.ok == false
+        && request.resource.data.nm.keys().hasOnly(request.resource.data.u)
+        && text(request.resource.data.nm, request.resource.data.u[0], 20)
+        && text(request.resource.data.nm, request.resource.data.u[1], 20)
+        && myName(request.resource.data.nm[request.auth.uid].lower());
+      allow update: if signed() && request.auth.uid in resource.data.u
+        && resource.data.by != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
+        && request.resource.data.ok == true;
+    }
+
+    // The one battle two friends can have at a time. Only the player who was asked can start it.
+    match /battles/{pair} {
+      allow read, delete: if signed() && request.auth.uid in resource.data.u;
+      allow create, update: if signed()
+        && request.auth.uid in friendship(pair).u
+        && friendship(pair).ok == true
+        && request.resource.data.u == friendship(pair).u
+        && request.resource.data.keys().hasOnly(['v', 'u', 'h', 'st', 'k', 'm', 'ha', 'ga', 'log', 'q', 't'])
+        && request.resource.data.h in request.resource.data.u
+        && (request.resource.data.st == 'ask' && request.resource.data.h == request.auth.uid
+          || request.resource.data.st == 'on' && (request.resource.data.h != request.auth.uid || resource.data.st == 'on')
+          || request.resource.data.st == 'done')
+        && text(request.resource.data, 'k', 40)
+        && text(request.resource.data, 'm', 60)
+        && text(request.resource.data, 'ha', 20000)
+        && text(request.resource.data, 'ga', 20000)
+        && text(request.resource.data, 'q', 128)
+        && request.resource.data.log is list
+        && request.resource.data.log.size() <= 6000
+        && request.resource.data.t == request.time;
+    }
+
+    // When a player was last here. Only friends can see it.
+    match /seen/{uid} {
+      allow get: if signed() && (mine(uid) || friendship(pairOf(request.auth.uid, uid)).ok == true);
+      allow create, update: if mine(uid)
+        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t == request.time;
+      allow delete: if mine(uid);
+    }
   }
 }
