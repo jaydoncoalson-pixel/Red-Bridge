@@ -1,6 +1,6 @@
 // ===== FRIENDS and friendly battles. Two people play each other live: each game sends its orders, and the other one plays them back. Needs firestore.rules published =====
 // names/<username> finds a login. friends/<uid_uid> is a request, then a friendship. battles/<uid_uid> is the one battle those two can have. seen/<uid> says when somebody was last here
-const FRMAX=40,PVER=1,ASKT=15*60e3,ONT=5*60e3,frPair=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+const FRMAX=40,PVER=2,ASKT=15*60e3,ONT=5*60e3,frPair=(a,b)=>a<b?a+'_'+b:b+'_'+a;
 const FR=(()=>{let X=null,state='off',links=new Map(),games=new Map(),seen={},off=[],beat=0,beats=0,look=0,gen=0,note='',del='',hush=new Set(),mine=new Set(),popK='';
  const ref=(...p)=>X.F.doc(X.db,...p),other=l=>l.u.find(x=>x!==X.uid),now=()=>X.F.serverTimestamp(),ms=t=>t?.toMillis?.()??Date.now();
  const denied=e=>e?.code==='permission-denied';
@@ -9,7 +9,7 @@ const FR=(()=>{let X=null,state='off',links=new Map(),games=new Map(),seen={},of
  // a battle this game can use, checked field by field: it was written by somebody else
  function game(id){const g=games.get(id);if(!g||!links.get(id)?.ok||g.v!==PVER||!E.pvKey(g.m)||!MOOD[+g.m.split('|')[2]]||typeof g.k!=='string'||!['ask','on'].includes(g.st))return null;if(g.st==='ask'&&Date.now()-ms(g.t)>ASKT)return null;return{...g,host:g.h===X.uid}}
  const army=j=>{try{return duClean(JSON.parse(j))}catch(e){return null}},on=u=>Date.now()-(seen[u]||0)<ONT?1:0;
- const pack=()=>{const m=duMine();return JSON.stringify({name:'x',army:m.army,lv:m.lv,bl:m.bl,fit:m.fit,lx:1})};
+ const pack=()=>{const m=duMine();return JSON.stringify({name:'x',army:m.army,lv:m.lv,bl:m.bl,rd:m.rd,fit:m.fit,lx:1})};
  const redraw=()=>{const s=$('scr-friends');if(!s.hidden){const i=$('frn'),v=i?.value||'',f=document.activeElement===i;show('friends',1);if(v)$('frn').value=v;if(f)$('frn').focus()}if(menu)frText();pop()};
  function frText(){const e=$('m-friends');if(!e)return;const L=state==='on'?list():[],q=L.filter(l=>!l.ok&&l.by!==X.uid).length,c=L.filter(l=>l.g&&(l.g.st==='on'||!l.g.host)).length,n=L.filter(l=>l.ok&&on(l.uid)).length,a=L.filter(l=>l.ok).length;e.textContent=c?`${c} battle${c===1?'':'s'} waiting for you`:q?`${q} friend request${q===1?'':'s'}`:n?`${n} online now`:a?`${a} friend${a===1?'':'s'}`:'Add friends and battle them live';e.classList.toggle('hot',!!(c||q))}
  // the strip that says somebody wants to play, on every screen

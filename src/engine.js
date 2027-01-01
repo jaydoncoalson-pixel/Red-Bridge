@@ -387,7 +387,9 @@ const MK=['I','II','III','IV','V','VI','VII','VIII'],tkD=l=>(l>0)+(l>3)+2*(l>5)+
 const tkOf=(S,u)=>(u.side?S.tk2:S.tk)||0,tk=(S,u,n)=>!!T[u.t].tank&&tkOf(S,u)>=n;
 const isBoss=(M,t)=>!!M.boss&&[].concat(M.boss).includes(t);
 const has=(S,k,side=0)=>{const l=side?S.up2:S.up;return!!l&&l.includes(k)};
-const mvOf=(S,u)=>T[u.t].mv+(T[u.t].foot&&has(S,'boots',u.side)?2:0)+(tk(S,u,3)?2:0)+(tk(S,u,7)?2:0)+lvMv(u.lvl|0)+fitM(u.t,u.fit);
+const mvOf=(S,u)=>T[u.t].mv+(T[u.t].foot&&has(S,'boots',u.side)?2:0)+(tk(S,u,3)?2:0)+(tk(S,u,7)?2:0)+lvMv(u.lvl|0)+fitM(u.t,u.fit)+redM(u.rd);
+// attributes that red stars bring
+const tr=(u,k)=>!!u.rd&&u.rd.includes(k),runs=u=>!!T[u.t].run||tr(u,'r'),saved=u=>tr(u,'l')&&!u.ls;
 const id=(c,r)=>r*C+c,col=h=>h%C,row=h=>(h/C)|0;
 const pos=h=>[S3*(col(h)+.5*(row(h)&1)),1.5*row(h)];
 const DE=[[1,0],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1]],DO=[[1,0],[1,1],[0,1],[-1,0],[0,-1],[1,-1]];
@@ -409,7 +411,7 @@ function line(a,b){const k=a*N+b;if(lineCache[k])return lineCache[k];const n=dis
 function los(S,a,b,sky){if(a>b)[a,b]=[b,a];const top=Math.max(elev(S,a),elev(S,b),sky?2:0);const near=dist(a,b)<=1;
  if(!near&&S.smoke.length&&(S.smoke.includes(a)||S.smoke.includes(b)))return false;
  for(const h of line(a,b)){const c=ch(S,h);if(elev(S,h)+(c==='f'||c==='t'||c==='O'?1:0)>top)return false;if(S.smoke.includes(h))return false}return true}
-const maxR=(S,u)=>T[u.t].r[1]+(T[u.t].ind&&has(S,'spot',u.side)?1:0)+(T[u.t].r[1]>1&&tk(S,u,4)?1:0)+fitR(u.t,u.fit);
+const maxR=(S,u)=>T[u.t].r[1]+(T[u.t].ind&&has(S,'spot',u.side)?1:0)+(T[u.t].r[1]>1&&tk(S,u,4)?1:0)+fitR(u.t,u.fit)+redR(u.rd);
 // guns that must stand still to fire
 const planted=u=>!!(T[u.t].ind&&!T[u.t].nimble||T[u.t].set);
 // the extra bite of enemy units on the top difficulty. Giants keep their own numbers
@@ -417,15 +419,15 @@ const foeAtk=(S,a)=>a.side&&!S.duel&&elite(S.m,S.d)?Math.round(eAt(ELITE[S.d].at
 // a plain reason why u cannot hit d from where it stands, or '' if it can
 function whyNot(S,u,d){const t=T[u.t],n=dist(u.h,d.h),x=n===1?'1 hex':n+' hexes';if(t.no)return'This unit has no weapon.';if(u.acted)return'This unit has already acted this turn.';if(u.cd)return'Reloading this turn.';if(t.ind&&T[d.t].air)return'It can\'t hit helicopters.';if(planted(u)&&u.moved)return'It moved, so it can\'t fire this turn.';if(n<t.r[0])return`Too close: ${x} away. It needs at least ${t.r[0]}.`;if(canHit(S,u,u.h,d.h,!!T[d.t].air))return'';if(n>maxR(S,u))return`Out of range: ${x} away. It reaches ${maxR(S,u)}.`;return'Something blocks the view.'}
 // who else a shell or rocket salvo catches: enemies next to the target, never your own side
-function splashOn(S,u,d){const A=T[u.t];return A.ind||A.splash?(A.sweep?[...new Set([...NB[d.h],...NB[u.h]])].filter(g=>g!==d.h):NB[d.h]).map(g=>g>=0&&at(S,g)).filter(x=>x&&x.side!==u.side&&(A.burst||!T[x.t].air)).map(x=>{const n=A.reap?x.hp:x.t==='colossus'?1:Math.max(1,(A.splash||2)-(TER[ch(S,x.h)][3]>1?1:0));return{u:x,n,kill:n>=x.hp}}):[]}
+function splashOn(S,u,d){const A=T[u.t];return A.ind||A.splash?(A.sweep?[...new Set([...NB[d.h],...NB[u.h]])].filter(g=>g!==d.h):NB[d.h]).map(g=>g>=0&&at(S,g)).filter(x=>x&&x.side!==u.side&&(A.burst||!T[x.t].air)).map(x=>{const n=A.reap?x.hp:x.t==='colossus'?1:Math.max(1,(A.splash||2)-(TER[ch(S,x.h)][3]>1?1:0)-(tr(x,'k')?1:0));return{u:x,n,kill:n>=x.hp&&!saved(x)}}):[]}
 function canHit(S,u,from,h,up){const t=T[u.t],d=dist(from,h);if(t.no||d<t.r[0])return false;if(up===undefined){const x=at(S,h);up=!!x&&!!T[x.t].air}if(up&&t.ind)return false;const mx=maxR(S,u)+(!t.ind&&!t.air&&!up&&t.r[1]>1&&elev(S,from)>elev(S,h)?1:0);return d<=mx&&(t.ind||los(S,from,h,t.air||t.reap||up))}
 // Exact damage with a readable breakdown. No randomness anywhere.
 function dmg(S,a,d,from=a.h,o={}){const A=T[a.t],D=T[d.t];if(A.one)return{n:1,parts:[['Pistol, always 1',1]]};const p=[['Base',atkOf(a.t,D.cls)-(a.side&&isBoss(MIS[S.m],a.t)?ez('bdmg',S.d):0)]];if(tk(S,a,1))p.push(['Tank Works',tkD(tkOf(S,a))]);if(foeAtk(S,a))p.push([!a.side?'Better shells':MIS[S.m].def?`Wave ${S.wv}`:S.d>0?'Merciless':'Hard',foeAtk(S,a)]);
- if(lvD(a.lvl|0))p.push(['Level',lvD(a.lvl)]);if(ascD(a.asc))p.push(['Blue stars',ascD(a.asc)]);if(fitD(a.t,a.fit))p.push([FKIND[fitG(a.t)*3],fitD(a.t,a.fit)]);if(a.vet)p.push(['Veteran',1]);if(D.cls==='hard'&&(a.t==='rifles'||a.t==='eng')&&has(S,'charge',a.side))p.push(['Hollow charge',1]);if(D.cls!=='soft'&&!D.air&&(A.tank||a.t==='td')&&has(S,'ap',a.side))p.push(['Tungsten',1]);
+ if(lvD(a.lvl|0))p.push(['Level',lvD(a.lvl)]);if(ascD(a.asc))p.push(['Blue stars',ascD(a.asc)]);if(a.rd)p.push(['Red stars',redD(a.rd)]);if(tr(a,'f')&&d.hp<d.max)p.push(['Finisher',2]);if(tr(d,'k'))p.push(['Thick skin',-1]);if(fitD(a.t,a.fit))p.push([FKIND[fitG(a.t)*3],fitD(a.t,a.fit)]);if(a.vet)p.push(['Veteran',1]);if(D.cls==='hard'&&(a.t==='rifles'||a.t==='eng')&&has(S,'charge',a.side))p.push(['Hollow charge',1]);if(D.cls!=='soft'&&!D.air&&(A.tank||a.t==='td')&&has(S,'ap',a.side))p.push(['Tungsten',1]);
  if(!A.ind&&!A.air&&!D.air&&elev(S,from)>elev(S,d.h))p.push(['High ground',1]);
- let cov=D.air?0:TER[ch(S,d.h)][3];if(cov&&!A.pierce)p.push([TER[ch(S,d.h)][0]+' cover',-cov]);
+ let cov=D.air?0:TER[ch(S,d.h)][3];if(cov&&!A.pierce&&!tr(a,'b'))p.push([TER[ch(S,d.h)][0]+' cover',-cov]);
  if(d.dig&&D.foot)p.push(['Dug in',-1]);
- if(A.air&&D.cls==='hard')p.push(['From above',1]);else if(D.cls!=='soft'&&!D.air&&!A.ind){let q=Math.abs(dirTo(d.h,from)-d.face);q=Math.min(q,6-q);if(q===3)p.push(['Rear hit',3]);else if(q===2)p.push(['Side hit',1]);else if(D.arm)p.push(['Front armour',-D.arm-(tk(S,d,2)?1:0)-(tk(S,d,5)?1:0)])}
+ if(A.air&&D.cls==='hard')p.push(['From above',1]);else if(D.cls!=='soft'&&!D.air&&!A.ind){let q=Math.abs(dirTo(d.h,from)-d.face);q=Math.min(q,6-q);if(q===3)p.push(['Rear hit',3]);else if(q===2)p.push(['Side hit',1]);else if(D.arm&&!tr(a,'b'))p.push(['Front armour',-D.arm-(tk(S,d,2)?1:0)-(tk(S,d,5)?1:0)])}
  if(!o.ow&&!o.counter&&!A.ind&&NB[d.h].some(h=>{const x=h>=0&&h!==from&&at(S,h);return x&&x.side===a.side&&x.id!==a.id}))p.push(['Crossfire',1]);
  if(!A.lead){let L=0;for(const h of NB[from]){const x=h>=0&&at(S,h);if(x&&x.side===a.side&&x.id!==a.id)L=Math.max(L,T[x.t].lead||0)}if(L)p.push([L>2?'Reaper nearby':L>1?'General nearby':'Officer nearby',L])}if(A.wild&&ch(S,from)==='f')p.push(['Forest ambush',1]);
  if(o.ow)p.push(['Snap shot',-1]);if(o.tac==='aim')p.push(['Aimed shot',3]);if(d.spot)p.push(['Spotted',2]);if(a.sup)p.push(['Suppressed',-2]);
@@ -449,7 +451,7 @@ const foeTac=S=>!!S.duel||S.d>=0&&S.turn>(S.d?0:1)&&tier(S.m)>=(S.d?4:8);
 const DROPMAX=14,dropRoom=(S,side)=>live(S,side).filter(u=>u.t!=='supply').length<DROPMAX;
 function tacT(S,u,from=u.h){const k=tacOf(u.t),o={k,units:[],hexes:[]};if(!k||u.acted||u.tc||u.cd)return o;const E1=live(S,1-u.side);
  if(k==='aim'){if(!u.moved&&from===u.h)o.units=targets(S,u,from)}else if(k==='supp')o.units=targets(S,u,from).filter(e=>!isBoss(MIS[S.m],e.t));
- else if(k==='shove')o.units=NB[from].map(h=>h>=0&&at(S,h)).filter(x=>x&&x.side!==u.side&&!T[x.t].air&&!immobile(x.t)&&!isBoss(MIS[S.m],x.t));
+ else if(k==='shove')o.units=NB[from].map(h=>h>=0&&at(S,h)).filter(x=>x&&x.side!==u.side&&!T[x.t].air&&!immobile(x.t)&&!tr(x,'i')&&!isBoss(MIS[S.m],x.t));
  else if(k==='spot')o.units=E1.filter(e=>dist(from,e.h)<=6&&los(S,from,e.h,!!T[u.t].air||!!T[e.t].air)&&e.spot!==1);
  else if(k==='rally')o.units=NB[from].map(h=>h>=0&&at(S,h)).filter(x=>x&&x.side===u.side&&(x.acted||x.moved)&&!T[x.t].lead);
  else if(k==='smoke'){for(let d=1;d<=6;d++)o.hexes.push(...(RING[from][d]||[]))}
@@ -457,23 +459,23 @@ function tacT(S,u,from=u.h){const k=tacOf(u.t),o={k,units:[],hexes:[]};if(!k||u.
  else if(k==='dash')o.hexes=[u.h];return o}
 // where a shoved unit ends up, or -1 if something is in the way
 function pushTo(S,u,d,from=u.h){const g=NB[d.h][dirTo(from,d.h)];return g>=0&&g!==undefined&&!at(S,g)&&TER[ch(S,g)][T[d.t].foot?1:2]>0?g:-1}
-function tactic(S,u,x,h){const k=tacOf(u.t),ev=[];u.tc=CD;if(k==='aim'||k==='supp')return ev.concat(attack(S,u,x,k));
+function tactic(S,u,x,h){const k=tacOf(u.t),ev=[];u.tc=CD-(tr(u,'q')?1:0);if(k==='aim'||k==='supp')return ev.concat(attack(S,u,x,k));
  if(k==='dash'){u.acted=1;u.dash=1;u.mv+=6;ev.push({k:'dash',id:u.id});return ev}
- u.acted=1;u.ow=u.dig=0;if(k!=='spot'||!T[u.t].run)u.mv=0;u.face=dirTo(u.h,x?x.h:h);ev.push({k:'face',id:u.id,face:u.face});
+ u.acted=1;u.ow=u.dig=0;if(k!=='spot'||!runs(u))u.mv=0;u.face=dirTo(u.h,x?x.h:h);ev.push({k:'face',id:u.id,face:u.face});
  if(k==='spot'){x.spot=1;ev.push({k:'spot',id:x.id})}
  if(k==='smoke'){S.smoke=[...new Set([...(S.smoke||[]),h,...NB[h].filter(g=>g>=0)])];ev.push({k:'smoke',hs:S.smoke});if(S.smk)S.smk[u.side]=[...new Set([...S.smk[u.side],h,...NB[h].filter(g=>g>=0)])]}
- if(k==='drop'){u.tc=2;const q=star(S,mk(S,['rifles',col(h),row(h)],u.side),u.lvl|0);q.moved=q.acted=1;q.mv=0;q.drop=1;S.units.push(q);ev.push({k:'para',id:q.id});capture(S,q,ev)}
+ if(k==='drop'){u.tc=tr(u,'q')?1:2;const q=star(S,mk(S,['rifles',col(h),row(h)],u.side),u.lvl|0);q.moved=q.acted=1;q.mv=0;q.drop=1;S.units.push(q);ev.push({k:'para',id:q.id});capture(S,q,ev)}
  if(k==='rally'){x.moved=x.acted=0;x.mv=mvOf(S,x);x.ow=x.dig=0;ev.push({k:'press',id:x.id})}
  if(k==='shove'){const g=pushTo(S,u,x);x.ow=0;x.hold=0;if(g<0){ev.push({k:'shove',id:x.id,a:u.id,h:x.h});hurt(S,x,5,u,ev)}else{x.h=g;x.dig=0;ev.push({k:'shove',id:x.id,a:u.id,h:g});const mi=(S.mines||[]).findIndex(m=>m.h===g&&m.s!==x.side);let n=2;if(mi>=0){S.mines.splice(mi,1);ev.push({k:'blast',h:g});n+=4}hurt(S,x,n,u,ev)}}
  return ev}
 // what reaches the field when the enemy turn begins
 function arrivals(S){if(MIS[S.m].def)return S.over||!waveDue(S)?[]:placeWave(S,S.wv+1).units.map(([t,h])=>({t,h}));const w=S.over?null:MIS[S.m].goal==='endless'?null:waves(S.m,S.d,S.turn);return(w||[]).map(a=>({t:a[0],h:id(a[1],a[2])}))}
-function preview(S,a,d,from=a.h,tac=null){if(tac==='shove'){const g=pushTo(S,a,d,from),mi=g>=0&&(S.mines||[]).some(m=>m.h===g&&m.s!==d.side),n=g<0?5:2+(mi?4:0);return{n,parts:g<0?[['Nowhere to go',5]]:[['Pushed back',2],...(mi?[['Onto a mine',4]]:[])],kill:n>=d.hp,counter:0,dies:false,to:g}}
- const r=dmg(S,a,d,from,{tac}),left=d.hp-r.n;let c=0;if(left>0&&!T[a.t].ind&&!T[d.t].ind&&!T[d.t].mute&&!d.sup&&tac!=='supp'&&canHit(S,d,d.h,from,!!T[a.t].air)){const g={...a,h:from,face:dirTo(from,d.h),dig:0};c=dmg(S,d,g,d.h,{counter:1}).n}return{...r,kill:left<=0,counter:c,dies:c>=a.hp}}
-const sees=(S,e,u,h)=>e.ow&&!T[u.t].sneak&&canHit(S,e,e.h,h,!!T[u.t].air); // a stealth helicopter slips past overwatch
+function preview(S,a,d,from=a.h,tac=null){if(tac==='shove'){const g=pushTo(S,a,d,from),mi=g>=0&&(S.mines||[]).some(m=>m.h===g&&m.s!==d.side),n=g<0?5:2+(mi?4:0);return{n,parts:g<0?[['Nowhere to go',5]]:[['Pushed back',2],...(mi?[['Onto a mine',4]]:[])],kill:n>=d.hp&&!saved(d),counter:0,dies:false,to:g}}
+ const r=dmg(S,a,d,from,{tac}),hit=r.n,sv=hit>=d.hp&&saved(d),left=sv?1:d.hp-r.n;if(sv){r.parts.push(['Last stand',d.hp-1-hit]);r.n=d.hp-1}let c=0;if(left>0&&!T[a.t].ind&&!T[d.t].ind&&!T[d.t].mute&&!d.sup&&tac!=='supp'&&canHit(S,d,d.h,from,!!T[a.t].air)){const g={...a,h:from,face:dirTo(from,d.h),dig:0};c=dmg(S,d,g,d.h,{counter:1}).n}return{...r,hit,kill:left<=0,counter:c,dies:c>=a.hp&&!saved(a)}}
+const sees=(S,e,u,h)=>e.ow&&!T[u.t].sneak&&!tr(u,'g')&&canHit(S,e,e.h,h,!!T[u.t].air); // a stealth helicopter slips past overwatch
 function owCover(S,side){const m={};for(const e of live(S,1-side))if(e.ow)for(const g of[1,2,3,4,5,6,7,8].flatMap(d=>RING[e.h][d]||[]))if(canHit(S,e,e.h,g,false))(m[g]||(m[g]=[])).push(e);return m}
 const mineSet=(S,side)=>new Set((S.mines||[]).filter(m=>m.s===side).map(m=>m.h));
-function reach(S,u,free){const A=T[u.t],mv=free?mvOf(S,u):u.mv,fly=A.air||A.hop,mn=fly?new Set():mineSet(S,1-u.side),o={[u.h]:{c:0,k:0,p:-1}},ow=T[u.t].sneak?{}:owCover(S,u.side),open=[u.h],occ={};for(const x of S.units)if(x.hp>0&&x.id!==u.id)occ[x.h]=x.side;
+function reach(S,u,free){const A=T[u.t],mv=free?mvOf(S,u):u.mv,fly=A.air||A.hop,mn=fly?new Set():mineSet(S,1-u.side),o={[u.h]:{c:0,k:0,p:-1}},ow=T[u.t].sneak||tr(u,'g')?{}:owCover(S,u.side),open=[u.h],occ={};for(const x of S.units)if(x.hp>0&&x.id!==u.id)occ[x.h]=x.side;
  while(open.length){let bi=0;for(let i=1;i<open.length;i++)if(o[open[i]].k<o[open[bi]].k)bi=i;const h=open.splice(bi,1)[0];if(o[h].done)continue;o[h].done=1;
   for(const g of NB[h]){if(g<0||o[g]?.done)continue;const tc=TER[ch(S,g)],w=fly?2:A.swim&&ch(S,g)==='w'?4:A.wild&&'fh'.includes(ch(S,g))?2:A.foot?tc[1]:tc[2];if(!w||(!fly&&occ[g]!==undefined&&occ[g]!==u.side))continue;const c=o[h].c+w;if(c>mv)continue;const k=o[h].k+w*10+(ow[g]?4:0)+(mn.has(g)?25:0);if(!o[g]||k<o[g].k){if(!o[g])open.push(g);else open.push(g);o[g]={c,k,p:h}}}}
  for(const h in o)if(occ[h]!==undefined||A.hop&&+h!==u.h&&!TER[ch(S,h)][1])o[h].pass=1;return o}
@@ -538,26 +540,34 @@ const LVMAX=59,UPC={common:1,uncommon:2,rare:3,epic:4,legendary:5,mythic:6,limit
 const STARLV=[0,4,9,13],starCost=(t,l)=>Math.max(1,Math.ceil(SHOP[t]*.4))+2*l;
 // ascension: blue stars, bought with the points duels give. Each adds a tenth of the unit's own strength, and every second one adds 1 damage
 const ASCMAX=6,ascCost=n=>10*(n+1),ascSum=n=>5*n*(n+1),ascHp=(t,n)=>n?Math.max(2*n,Math.ceil(T[t].hp*.1*n)):0,ascD=n=>(n|0)>>1,ascOn=(u,n)=>{n=Math.max(0,Math.min(ASCMAX,n|0));if(n){u.asc=n;u.hp=u.max=u.max+ascHp(u.t,n)}return u};
+// red stars, laid over the blue ones and bought with the points a Champion's duels give. Each raises everything the unit has, and comes with an attribute of the player's choice.
+// A unit's red stars are written as the letters of its attributes, in the order they were chosen: 'kl' is two red stars, Thick skin and Last stand
+const TRAIT={k:['Thick skin','Every hit on it does 1 less damage.'],h:['Field repairs','Gets 2 strength back when your turn begins.'],l:['Last stand','Once a battle, a hit that would destroy it leaves it with 1 strength.'],g:['Ghost','Enemy overwatch never fires at it.'],i:['Iron nerve','It can\'t be pinned, suppressed or shoved.'],q:['Quick recovery','Its special action is ready one turn sooner.'],m:['Mender','Friends next to it get 1 strength back when your turn begins.'],r:['Hit and run','It can still drive or walk on after it fires.'],b:['Breaker','Ignores cover and front armour.'],f:['Finisher','2 more damage to anything that is already damaged.'],s:['Scavenger','Gets 3 strength back for every enemy it destroys.']};
+const trOk=(t,k)=>{const u=T[t];return!!TRAIT[k]&&(k==='g'?!u.sneak:k==='r'?!u.no&&!u.ind&&!u.set&&!u.run:k==='b'||k==='f'?!u.no&&!u.one&&!u.reap:k==='s'?!u.no:true)};
+const redCost=n=>20*(n+1),redSum=n=>10*n*(n+1),redN=x=>typeof x==='string'?x.length:0,redHp=(t,x)=>{const n=redN(x);return n?Math.max(3*n,Math.ceil(T[t].hp*.15*n)):0},redD=redN,redM=redN,redR=x=>redN(x)/3|0;
+// only attributes this unit can have, each once, and never more red stars than blue ones
+const redClean=(t,x,bl)=>typeof x==='string'&&T[t]?[...new Set(x.slice(0,12))].filter(k=>Object.hasOwn(TRAIT,k)&&trOk(t,k)).slice(0,Math.max(0,Math.min(ASCMAX,bl|0))).join(''):'';
+const redOn=(S,u,x)=>{if(x){u.rd=x;u.hp=u.max=u.max+redHp(u.t,x);u.mv=mvOf(S,u)}return u};
 // puts stars on a fresh unit
 const star=(S,u,l)=>{if(l){u.lvl=l;u.hp=u.max=u.max+lvHp(u.t,l);u.mv=mvOf(S,u)}return u};
-function deploy(S,types,lvs=[],fits=[],bls=[]){if(MIS[S.m].def){const f=flags(S.m)[0],L=[1,2,3,4,5].flatMap(d=>RING[f][d]||[]).filter(h=>free(S,h)&&TER[ch(S,h)][2]>0&&ch(S,h)!=='F');types.forEach((t,i)=>{const h=L.splice(Math.min(L.length-1,i<6?0:1),1)[0];if(h===undefined)return;const u=mk(S,[t,col(h),row(h)],0),l=Math.min(LVMAX,lvs[i]|0);S.units.push(fitOn(S,ascOn(star(S,u,l),bls[i]),fits[i]))});return}const M=MIS[S.m],sl=M.us.filter(a=>a[0]!=='supply').map(a=>[a[0],id(a[1],a[2])]),left=[];const put=([t,l,f,b],h)=>{const u=mk(S,[t,col(h),row(h)],0);S.units.push(fitOn(S,ascOn(star(S,u,l),b),f))};types=types.map((t,i)=>[t,Math.min(LVMAX,lvs[i]|0),fits[i],bls[i]]);
+function deploy(S,types,lvs=[],fits=[],bls=[],rds=[]){if(MIS[S.m].def){const f=flags(S.m)[0],L=[1,2,3,4,5].flatMap(d=>RING[f][d]||[]).filter(h=>free(S,h)&&TER[ch(S,h)][2]>0&&ch(S,h)!=='F');types.forEach((t,i)=>{const h=L.splice(Math.min(L.length-1,i<6?0:1),1)[0];if(h===undefined)return;const u=mk(S,[t,col(h),row(h)],0),l=Math.min(LVMAX,lvs[i]|0);S.units.push(redOn(S,fitOn(S,ascOn(star(S,u,l),bls[i]),fits[i]),rds[i]))});return}const M=MIS[S.m],sl=M.us.filter(a=>a[0]!=='supply').map(a=>[a[0],id(a[1],a[2])]),left=[];const put=([t,l,f,b,r],h)=>{const u=mk(S,[t,col(h),row(h)],0);S.units.push(redOn(S,fitOn(S,ascOn(star(S,u,l),b),f),r))};types=types.map((t,i)=>[t,Math.min(LVMAX,lvs[i]|0),fits[i],bls[i],rds[i]]);
  for(const t of types){const i=sl.findIndex(x=>x[0]===t[0]&&!at(S,x[1]));if(i>=0)put(t,sl.splice(i,1)[0][1]);else left.push(t)}
  for(const t of left){let i=sl.findIndex(x=>!!T[x[0]].foot===!!T[t[0]].foot&&!at(S,x[1]));if(i<0)i=sl.findIndex(x=>!at(S,x[1]));if(i>=0){put(t,sl.splice(i,1)[0][1]);continue}
   const c=id(2,5),h=[...Array(N).keys()].filter(h=>free(S,h)&&col(h)<6&&ch(S,h)!=='F').sort((a,b)=>dist(a,c)-dist(b,c))[0];if(h!==undefined)put(t,h)}}
 function start(m,d=0,o={}){ensure(m);const S={up:o.up||[],tk:o.tk||0,mines:[],out:0,used:{},m,d,turn:1,side:0,units:[],cp:Math.min(6,ez('cp',d)+((o.up||[]).includes('radio')?2:0)),smoke:[],marks:[],flags:{},over:null,nid:1,lost:0,killed:0};if(o.foe){S.duel={...o.foe.who};S.tk2=o.foe.tk||0;S.up2=o.foe.up||[];S.cp=0}
- for(const f of flags(m))S.flags[f]=MIS[m].goal==='capture'||MIS[m].goal==='kill'?1:0;MIS[m].us.filter(a=>a[0]==='supply').forEach(a=>S.units.push(mk(S,a,0)));deploy(S,(o.army&&o.army.length?o.army:START).slice(0,MAXA),o.lv,o.fit,o.bl);foes(m,d).forEach(a=>S.units.push(mk(S,a,1)));(MIS[m].mines||[]).forEach(([c,r])=>S.mines.push({h:id(c,r),s:1}));if(MIS[m].def){S.wv=0;S.wt=1;sendWave(S);for(const u of live(S,0)){const e=live(S,1)[0];if(e)u.face=dirTo(u.h,e.h)}}if(o.foe){deployFoe(S,o.foe);for(const k of[0,1])S.duel['hp'+(k+1)]=live(S,k).reduce((a,u)=>a+u.hp,0)}mark(S);return S}
+ for(const f of flags(m))S.flags[f]=MIS[m].goal==='capture'||MIS[m].goal==='kill'?1:0;MIS[m].us.filter(a=>a[0]==='supply').forEach(a=>S.units.push(mk(S,a,0)));deploy(S,(o.army&&o.army.length?o.army:START).slice(0,MAXA),o.lv,o.fit,o.bl,o.rd);foes(m,d).forEach(a=>S.units.push(mk(S,a,1)));(MIS[m].mines||[]).forEach(([c,r])=>S.mines.push({h:id(c,r),s:1}));if(MIS[m].def){S.wv=0;S.wt=1;sendWave(S);for(const u of live(S,0)){const e=live(S,1)[0];if(e)u.face=dirTo(u.h,e.h)}}if(o.foe){deployFoe(S,o.foe);for(const k of[0,1])S.duel['hp'+(k+1)]=live(S,k).reduce((a,u)=>a+u.hp,0)}mark(S);return S}
 const routed=S=>MIS[S.m].goal==='rout'&&!live(S,1).length&&!Object.keys(MIS[S.m].waves).some(t=>+t>=S.turn+(S.side?1:0)&&waves(S.m,S.d,+t).length);
 // S.graves: units that will come back. n counts the owner's turns still to wait
 function riseUp(S,side){const ev=[];for(const x of(S.graves||[]).filter(x=>x.side===side)){if(--x.n>0)continue;let u=S.units.find(q=>q.id===x.id);if(!u&&x.u){u={...x.u};S.units.push(u)}const ok=h=>!at(S,h)&&TER[ch(S,h)][2]>0;S.graves=S.graves.filter(q=>q!==x);if(!u)continue;/* fallen units are cleared from the field each turn, so the grave keeps its own copy */const h=[x.h,...[1,2,3,4,5].flatMap(d=>RING[x.h][d]||[])].find(ok);if(h===undefined){S.units=S.units.filter(q=>q!==u);x.n=1;S.graves.push(x);continue}
  S.mines=(S.mines||[]).filter(m=>m.h!==h);Object.assign(u,{h,hp:u.max,moved:0,acted:0,ow:0,dig:0,hold:0});for(const k of['sup','spot','pin','cd','tc','dash','done','again'])delete u[k];u.mv=mvOf(S,u);const heal=live(S,side).filter(q=>q.id!==u.id&&dist(q.h,h)<=2&&q.hp<q.max).map(q=>{const n=q.max-q.hp;q.hp=q.max;return{id:q.id,n,hp:q.hp}});ev.push({k:'rise',id:u.id,h,heal});capture(S,u,ev)}return ev}
-function hurt(S,u,n,by,ev){u.hp=Math.max(0,u.hp-n);ev.push({k:'hit',id:u.id,n,hp:u.hp});if(!u.hp){ev.push({k:'die',id:u.id});if(T[u.t].rise&&!(S.graves||[]).some(x=>x.id===u.id))(S.graves??=[]).push({id:u.id,side:u.side,h:u.h,n:T[u.t].rise,u:{...u}});if(u.side){S.killed++;const q=S.tal=S.tal||{},add=k=>q[k]=(q[k]||0)+1;add('v_'+T[u.t].cls);if(by&&!by.side){if(T[by.t].tank)add('b_tank');if(T[by.t].foot)add('b_foot');if(T[by.t].air)add('b_air')}if(!S.side){if(q.turn!==S.turn){q.turn=S.turn;q.n=0}q.best=Math.max(q.best||0,++q.n)}}else if(!u.drop)S.lost++;if(u.side&&S.cp<6&&!S.duel)S.cp++;if(by&&by.hp>0&&by.side!==u.side){by.kills++;S.best=Math.max(S.best||0,by.kills);if(by.kills>=(has(S,'ace',by.side)?1:2)&&!by.vet){by.vet=1;ev.push({k:'vet',id:by.id})}}const M=MIS[S.m];if(M.goal==='kill'&&isBoss(M,u.t)&&!live(S,1).some(x=>isBoss(M,x.t)))S.over={win:1,why:M.won};if(M.goal==='escort'&&u.t==='supply'&&S.out+live(S,0).filter(x=>x.t==='supply').length<M.need)S.over={win:0,why:'Too many trucks are burning on the road.'};if(!S.over&&routed(S))S.over={win:1,why:M.won};if(!S.over&&!live(S,0).length)S.over={win:0,why:'Your force has been destroyed.'};if(!S.over&&M.def&&u.side&&!live(S,1).length)S.drop=offer(S)}}
+function hurt(S,u,n,by,ev){if(n>=u.hp&&saved(u)){u.ls=1;n=u.hp-1}u.hp=Math.max(0,u.hp-n);ev.push({k:'hit',id:u.id,n,hp:u.hp});if(!u.hp){ev.push({k:'die',id:u.id});if(T[u.t].rise&&!(S.graves||[]).some(x=>x.id===u.id))(S.graves??=[]).push({id:u.id,side:u.side,h:u.h,n:T[u.t].rise,u:{...u}});if(u.side){S.killed++;const q=S.tal=S.tal||{},add=k=>q[k]=(q[k]||0)+1;add('v_'+T[u.t].cls);if(by&&!by.side){if(T[by.t].tank)add('b_tank');if(T[by.t].foot)add('b_foot');if(T[by.t].air)add('b_air')}if(!S.side){if(q.turn!==S.turn){q.turn=S.turn;q.n=0}q.best=Math.max(q.best||0,++q.n)}}else if(!u.drop)S.lost++;if(u.side&&S.cp<6&&!S.duel)S.cp++;if(by&&by.hp>0&&by.side!==u.side){if(tr(by,'s')&&by.hp<by.max){const q=Math.min(3,by.max-by.hp);by.hp+=q;ev.push({k:'fix',id:by.id,n:q,hp:by.hp})}by.kills++;S.best=Math.max(S.best||0,by.kills);if(by.kills>=(has(S,'ace',by.side)?1:2)&&!by.vet){by.vet=1;ev.push({k:'vet',id:by.id})}}const M=MIS[S.m];if(M.goal==='kill'&&isBoss(M,u.t)&&!live(S,1).some(x=>isBoss(M,x.t)))S.over={win:1,why:M.won};if(M.goal==='escort'&&u.t==='supply'&&S.out+live(S,0).filter(x=>x.t==='supply').length<M.need)S.over={win:0,why:'Too many trucks are burning on the road.'};if(!S.over&&routed(S))S.over={win:1,why:M.won};if(!S.over&&!live(S,0).length)S.over={win:0,why:'Your force has been destroyed.'};if(!S.over&&M.def&&u.side&&!live(S,1).length)S.drop=offer(S)}}
 function move(S,u,h,rc=reach(S,u)){const p=path(rc,h),ev=[],step=[u.h];let hit=0;u.dig=0;u.ow=0;const from=u.h;
  for(let i=1;i<p.length&&u.hp>0;i++){u.face=dirTo(p[i-1],p[i]);u.h=p[i];step.push(p[i]);const mi=(S.mines||[]).findIndex(m=>m.h===u.h&&m.s!==u.side&&!T[u.t].air&&!(T[u.t].hop&&i<p.length-1));if(mi>=0){S.mines.splice(mi,1);hit=1;ev.push({k:'move',id:u.id,path:step.splice(0),face:u.face},{k:'blast',h:u.h});step.push(u.h);hurt(S,u,4,null,ev);if(u.hp<=0)break}for(const e of live(S,1-u.side))if(sees(S,e,u,u.h)){if(at(S,u.h)!==u)continue;e.ow=0;hit=1;ev.push({k:'move',id:u.id,path:step.splice(0),face:u.face});step.push(u.h);ev.push({k:'shot',a:e.id,b:u.id,ow:1,to:u.h,face:e.face});hurt(S,u,dmg(S,e,u,e.h,{ow:1}).n,e,ev);if(u.hp<=0)break}}
  if(step.length>1)ev.push({k:'move',id:u.id,path:step,face:u.face});
  u.mv-=rc[h].c;u.moved=1;if(u.hp>0)capture(S,u,ev);return{ev,hit,from}}
 function capture(S,u,ev){if(MIS[S.m].goal==='escort'){if(u.t==='supply'&&u.h in S.flags){u.gone=1;u.hp=0;S.out++;ev.push({k:'exit',id:u.id});if(S.out>=MIS[S.m].need+(live(S,0).some(x=>x.t==='supply')?1:0)||(S.out>=MIS[S.m].need&&!live(S,0).some(x=>x.t==='supply')))S.over={win:1,why:MIS[S.m].won}}return}if(u.h in S.flags&&S.flags[u.h]!==u.side&&MIS[S.m].goal!=='kill'){S.flags[u.h]=u.side;ev.push({k:'flag',h:u.h,side:u.side})}}
-function attack(S,u,d,tac=null){const ev=[],A=T[u.t],pv=preview(S,u,d,u.h,tac);u.face=dirTo(u.h,d.h);u.acted=1;u.ow=0;u.dig=0;if(A.cool)u.cd=A.cool;if(!A.run)u.mv=0;ev.push({k:'shot',a:u.id,b:d.id,to:d.h,face:u.face,ind:A.ind});hurt(S,d,pv.n,u,ev);if(A.pin&&d.hp>0&&!d.pin&&(T[d.t].foot||T[d.t].cls==='light')){d.pin=1;ev.push({k:'pin',id:d.id})}
- if(tac==='supp'&&d.hp>0){d.sup=1;d.ow=0;if(!d.pin&&!immobile(d.t))d.pin=1;ev.push({k:'sup',id:d.id})}
+function attack(S,u,d,tac=null){const ev=[],A=T[u.t],pv=preview(S,u,d,u.h,tac);u.face=dirTo(u.h,d.h);u.acted=1;u.ow=0;u.dig=0;if(A.cool)u.cd=A.cool;if(!runs(u))u.mv=0;ev.push({k:'shot',a:u.id,b:d.id,to:d.h,face:u.face,ind:A.ind});hurt(S,d,pv.hit,u,ev);if(A.pin&&d.hp>0&&!d.pin&&!tr(d,'i')&&(T[d.t].foot||T[d.t].cls==='light')){d.pin=1;ev.push({k:'pin',id:d.id})}
+ if(tac==='supp'&&d.hp>0&&!tr(d,'i')){d.sup=1;d.ow=0;if(!d.pin&&!immobile(d.t))d.pin=1;ev.push({k:'sup',id:d.id})}
  for(const s of splashOn(S,u,d))if(!S.over)hurt(S,s.u,s.n,u,ev);
  if(pv.counter&&d.hp>0){ev.push({k:'shot',a:d.id,b:u.id,to:u.h,counter:1,face:d.face});hurt(S,u,pv.counter,d,ev)}
  d.hold=0;return ev}
@@ -566,25 +576,27 @@ function watch(S,u){u.ow=T[u.t].mute||T[u.t].ind||T[u.t].no||u.t==='truck'?0:1;u
 const fixable=(S,u,from=u.h)=>!T[u.t].fix||u.acted?[]:NB[from].map(h=>h>=0&&at(S,h)).filter(x=>x&&x.side===u.side&&x.hp<x.max&&(!T[u.t].fixf||T[x.t].foot));
 const minable=(S,u,from=u.h)=>!T[u.t].mine||u.acted?[]:NB[from].filter(g=>free(S,g)&&!S.mines.some(m=>m.h===g));
 function layMine(S,u,h){S.mines.push({h,s:u.side});u.acted=1;u.mv=0;u.face=dirTo(u.h,h);return[{k:'mine',a:u.id,h}]}
-function repair(S,u,x){const n=Math.min(u.t==='truck'&&has(S,'sap',u.side)?6+lvD(u.lvl||0)+ascD(u.asc):T[u.t].fix+lvD(u.lvl||0)+ascD(u.asc),x.max-x.hp);x.hp+=n;u.acted=1;u.mv=0;u.face=dirTo(u.h,x.h);return[{k:'fix',a:u.id,id:x.id,n,hp:x.hp}]}
+function repair(S,u,x){const n=Math.min(u.t==='truck'&&has(S,'sap',u.side)?6+lvD(u.lvl||0)+ascD(u.asc)+redD(u.rd):T[u.t].fix+lvD(u.lvl||0)+ascD(u.asc)+redD(u.rd),x.max-x.hp);x.hp+=n;u.acted=1;u.mv=0;u.face=dirTo(u.h,x.h);return[{k:'fix',a:u.id,id:x.id,n,hp:x.hp}]}
 const canPow=(S,p,h)=>{if(S.duel)return false;const x=at(S,h);return p==='press'?!!x&&!x.side&&!!(x.moved||x.acted):p==='mend'?!!x&&!x.side&&x.hp<x.max:p==='para'?free(S,h)&&live(S,0).filter(u=>u.t!=='supply').length<MAXA:true};
 function power(S,p,h){const ev=[],x=at(S,h);S.cp-=P[p].cp;(S.used||(S.used={}))[p]=(S.used[p]||0)+1;if(p==='mend'){const n=Math.min(4,x.max-x.hp);x.hp+=n;ev.push({k:'fix',id:x.id,n,hp:x.hp})}
  if(p==='para'){const u=mk(S,['rifles',col(h),row(h)],0);u.moved=u.acted=1;u.mv=0;S.units.push(u);ev.push({k:'para',id:u.id})}
  if(p==='smoke'){S.smoke=[...new Set([...(S.smoke||[]),h,...NB[h].filter(g=>g>=0)])];ev.push({k:'smoke',hs:S.smoke})}
  if(p==='press'){x.moved=x.acted=0;x.mv=mvOf(S,x);x.ow=x.dig=0;ev.push({k:'press',id:x.id})}
  if(p==='air'){ev.push({k:'air',h});if(x&&!T[x.t].air)hurt(S,x,5,null,ev);for(const g of NB[h]){const y=g>=0&&at(S,g);if(y&&!T[y.t].air)hurt(S,y,2,null,ev)}}return ev}
+// Field repairs and Mender, when a side's turn begins
+function redTurn(S,side){for(const u of live(S,side)){if(tr(u,'h'))u.hp=Math.min(u.max,u.hp+2);if(tr(u,'m'))for(const g of NB[u.h]){const x=g>=0&&at(S,g);if(x&&x.side===side)x.hp=Math.min(x.max,x.hp+1)}}}
 // Telegraphed shelling: marked at the end of the enemy turn, lands when their next turn begins.
 function mark(S){const M=MIS[S.m];S.marks=[];if(M.def&&(S.wv<4||S.wv%2||!live(S,1).length))return;const n=S.d<0?Math.min(1,M.bar||0):M.bar||0;if(M.goal==='kill'&&!live(S,1).some(u=>isBoss(M,u.t)))return;const us=live(S,0);
  for(let i=0;i<n;i++){let b=-1,bs=0;for(let h=0;h<N;h++){if(S.marks.some(m=>dist(m,h)<3))continue;let s=0;for(const g of[h,...NB[h]]){const x=g>=0&&at(S,g);if(x&&!T[x.t].air)s+=x.side?-9:T[x.t].v*(g===h?1.3:1)+(T[x.t].mv<5?2:0)}if(s>bs){bs=s;b=h}}if(b>=0)S.marks.push(b)}}
 const startMv=(S,u)=>{const m=mvOf(S,u);if(!u.pin)return m;u.pin=0;return m>>1};
 function endPlayer(S){const M=MIS[S.m],ev=[];for(const u of live(S,0)){delete u.sup}for(const u of live(S,1)){delete u.spot;if(u.tc)u.tc--}for(const u of live(S,0))if(T[u.t].foot&&!u.acted&&!u.moved)u.dig=1;
  if((M.goal==='hold'||M.goal==='endless')&&Object.values(S.flags).every(f=>f===1)){S.over={win:0,why:(M.def?'The flag fell. ':'')+'They held '+(Object.keys(S.flags).length>1?'every flag':'the village flag')+' when your turn ended.'};return ev}
- S.side=1;for(const u of live(S,1)){if(T[u.t].foot&&has(S,'medic',1)&&u.hp<u.max)u.hp++;if(S.duel&&T[u.t].foot&&!u.moved&&!u.acted&&S.turn>1)u.dig=1;else u.dig=0;u.moved=u.acted=u.ow=0;u.mv=startMv(S,u);if(u.cd)u.cd--}ev.push(...riseUp(S,1));
+ S.side=1;for(const u of live(S,1)){if(T[u.t].foot&&has(S,'medic',1)&&u.hp<u.max)u.hp++;if(S.duel&&T[u.t].foot&&!u.moved&&!u.acted&&S.turn>1)u.dig=1;else u.dig=0;u.moved=u.acted=u.ow=0;u.mv=startMv(S,u);if(u.cd)u.cd--}redTurn(S,1);ev.push(...riseUp(S,1));
  for(const m of S.marks){ev.push({k:'shell',h:m});for(const g of[m,...NB[m]]){const x=g>=0&&at(S,g);if(x&&!S.over&&!T[x.t].air)hurt(S,x,(g===m?5:3)-(x.side?0:ez('shell',S.d))-(!x.side&&has(S,'net')?2:0),null,ev)}}S.marks=[];
  if(M.def&&!S.over&&waveDue(S)){S.drop=null;ev.push(...sendWave(S))}const w=M.def?null:M.goal==='endless'?horde(S):waves(S.m,S.d,S.turn);if(w&&!S.over)for(const a of w){let h=id(a[1],a[2]);if(at(S,h)){h=[1,2,3].flatMap(d=>RING[h][d]).find(g=>!at(S,g)&&(TER[ch(S,g)][T[a[0]].foot?1:2]>0)&&(col(g)>12||row(g)<3||row(g)>9))}if(h===undefined)continue;const u=mk(S,[a[0],col(h),row(h)],1);u.face=col(h)>12?3:row(h)<3?1:5;S.units.push(u);ev.push({k:'spawn',id:u.id})}
  return ev}
 function endEnemy(S){const ev=endEnemy0(S);return S.over?[]:riseUp(S,0)}
-function endEnemy0(S){const M=MIS[S.m];for(const u of live(S,1))delete u.sup;S.side=0;S.turn++;S.smoke=[];S.cp=S.duel?0:Math.min(6,S.cp+1);for(const u of live(S,0)){u.moved=u.acted=u.ow=0;u.mv=startMv(S,u);if(u.cd)u.cd--;if(u.tc)u.tc--;delete u.spot;delete u.dash;if(T[u.t].foot&&has(S,'medic')&&u.hp<u.max)u.hp++}
+function endEnemy0(S){const M=MIS[S.m];for(const u of live(S,1))delete u.sup;S.side=0;S.turn++;S.smoke=[];S.cp=S.duel?0:Math.min(6,S.cp+1);for(const u of live(S,0)){u.moved=u.acted=u.ow=0;u.mv=startMv(S,u);if(u.cd)u.cd--;if(u.tc)u.tc--;delete u.spot;delete u.dash;if(T[u.t].foot&&has(S,'medic')&&u.hp<u.max)u.hp++}redTurn(S,0);
  if(S.over)return;if(routed(S))S.over={win:1,why:M.won};else if(M.goal==='capture'&&Object.values(S.flags).every(f=>f===0))S.over={win:1,why:M.won};
  else if(M.duel){if(S.turn>limit(S.m,S.d)){const a=kept(S,0),b=kept(S,1),t=x=>Math.round(x*100)+'%';S.over=a>b?{win:1,why:`Time is up. You kept ${t(a)} of your army, they kept ${t(b)}.`}:{win:0,why:`Time is up. They kept ${t(b)} of their army, you kept ${t(a)}.`}}}
  else if(M.goal==='hold'&&S.turn>limit(S.m,S.d)&&Object.values(S.flags).some(f=>f===0))S.over={win:1,why:M.won};
@@ -593,17 +605,17 @@ function endEnemy0(S){const M=MIS[S.m];for(const u of live(S,1))delete u.sup;S.s
 // ===== LIVE BATTLES between two people. Both games hold the same battle, each with its own player as side 0, and only the orders travel.
 // seat: 0 for the one who sent the challenge, 1 for the other. Nothing here is random, so the same orders always give the same battle =====
 const pvKey=m=>typeof m==='string'&&/^sk\|duel\|\d\|\d{1,4}\|0$/.test(m);
-function pvStart(m,a,b,seat){const S=start(m,0,{army:a.army,lv:a.lv,fit:a.fit,bl:a.bl,foe:{army:b.army,lv:b.lv,fit:b.fit,bl:b.bl,who:{}}});S.seat=0;S.smk=[[],[]];S.first=S.side=MIS[m].seed&1;
+function pvStart(m,a,b,seat){const S=start(m,0,{army:a.army,lv:a.lv,fit:a.fit,bl:a.bl,rd:a.rd,foe:{army:b.army,lv:b.lv,fit:b.fit,bl:b.bl,rd:b.rd,who:{}}});S.seat=0;S.smk=[[],[]];S.first=S.side=MIS[m].seed&1;
  if(seat){for(const u of S.units)u.side^=1;S.seat=1;S.side^=1;S.first^=1;[S.duel.hp1,S.duel.hp2]=[S.duel.hp2,S.duel.hp1]}return S}
 // the same end of turn for both sides, unlike endPlayer and endEnemy
 function pvEnd(S){const s=S.side,n=1-s,ev=[];for(const u of live(S,s)){delete u.sup;if(T[u.t].foot&&!u.acted&&!u.moved)u.dig=1}
  S.side=n;if(n===S.first)S.turn++;S.smk[n]=[];S.smoke=[...new Set([...S.smk[0],...S.smk[1]])].sort((a,b)=>a-b);
- for(const u of live(S,n)){delete u.spot;delete u.dash;u.moved=u.acted=u.ow=0;u.mv=startMv(S,u);if(u.cd)u.cd--;if(u.tc)u.tc--}
+ for(const u of live(S,n)){delete u.spot;delete u.dash;u.moved=u.acted=u.ow=0;u.mv=startMv(S,u);if(u.cd)u.cd--;if(u.tc)u.tc--}redTurn(S,n);
  if(S.turn>limit(S.m,S.d)){const a=kept(S,0),b=kept(S,1),t=x=>Math.round(x*100)+'%';S.over=a===b?{win:0,draw:1,why:`Time is up, and you both kept ${t(a)} of your army.`}:{win:a>b?1:0,why:`Time is up. You kept ${t(a)} of your army, they kept ${t(b)}.`};return ev}
  S.units=S.units.filter(u=>u.hp>0);ev.push(...riseUp(S,n));return ev}
 // one order, as [kind, unit, target]. Gives what happened, or null if the rules don't allow it
 function pvAct(S,a){if(S.over||!Array.isArray(a))return null;const[k,i,x]=a;if(k==='e')return pvEnd(S);const u=live(S,S.side).find(q=>q.id===i);if(!u)return null;const q=S.units.find(z=>z.id===x&&z.hp>0);
- if(k==='m'){if(u.acted&&!(T[u.t].run||u.dash))return null;const rc=reach(S,u);return Object.hasOwn(rc,x)&&!rc[x].pass&&x!==u.h?move(S,u,x,rc).ev:null}
+ if(k==='m'){if(u.acted&&!(runs(u)||u.dash))return null;const rc=reach(S,u);return Object.hasOwn(rc,x)&&!rc[x].pass&&x!==u.h?move(S,u,x,rc).ev:null}
  if(u.acted)return null;
  if(k==='a')return q&&targets(S,u).includes(q)?attack(S,u,q):null;
  if(k==='t'){const t=tacOf(u.t),o=tacT(S,u);if(t==='dash')return o.hexes.length?tactic(S,u):null;if(t==='smoke'||t==='drop')return o.hexes.includes(x)?tactic(S,u,null,x):null;return q&&o.units.includes(q)?tactic(S,u,q):null}
@@ -612,14 +624,14 @@ function pvAct(S,a){if(S.over||!Array.isArray(a))return null;const[k,i,x]=a;if(k
  if(k==='n')return minable(S,u).includes(x)?layMine(S,u,x):null;
  if(k==='r')return q&&fixable(S,u).includes(q)?repair(S,u,q):null;return null}
 // a short fingerprint of the battle, the same from both seats
-function pvHash(S){const z=S.seat|0,L=['side','h','face','hp','max','mv','moved','acted','ow','dig','cd','tc','pin','sup','spot','dash','vet'],j=JSON.stringify([S.turn,S.side^z,S.smoke,S.mines.map(m=>[m.h,m.s^z]),(S.graves||[]).map(g=>[g.id,g.h,g.n]),live(S,0).concat(live(S,1)).sort((a,b)=>a.id-b.id).map(u=>[u.id,u.t,...L.map(k=>k==='side'?u.side^z:u[k]|0)])]);let h=2166136261;for(let i=0;i<j.length;i++)h=Math.imul(h^j.charCodeAt(i),16777619)>>>0;return h.toString(36)}
+function pvHash(S){const z=S.seat|0,L=['side','h','face','hp','max','mv','moved','acted','ow','dig','cd','tc','pin','sup','spot','dash','vet','ls'],j=JSON.stringify([S.turn,S.side^z,S.smoke,S.mines.map(m=>[m.h,m.s^z]),(S.graves||[]).map(g=>[g.id,g.h,g.n]),live(S,0).concat(live(S,1)).sort((a,b)=>a.id-b.id).map(u=>[u.id,u.t,...L.map(k=>k==='side'?u.side^z:u[k]|0),u.rd||''])]);let h=2166136261;for(let i=0;i<j.length;i++)h=Math.imul(h^j.charCodeAt(i),16777619)>>>0;return h.toString(36)}
 // ===== Random battles. The key "sk|goal|mood|seed" always rebuilds the same map and enemy =====
 const DUELT=18; // turns in a duel; after that the side that kept more of its army wins
 // how strong an army is, with its stars, Tank Works and upgrades
-const armyPower=o=>Math.round(o.army.reduce((s,t,i)=>s+T[t].v*(1+.04*((o.lv||[])[i]|0)+.07*((o.bl||[])[i]|0))*(T[t].tank?1+.05*(o.tk||0):1)+fitClean(t,(o.fit||[])[i]).reduce((a,x)=>a+FV[x],0),0)*(1+.012*(o.up||[]).length)*10);
+const armyPower=o=>Math.round(o.army.reduce((s,t,i)=>s+T[t].v*(1+.04*((o.lv||[])[i]|0)+.07*((o.bl||[])[i]|0)+.14*redN((o.rd||[])[i]))*(T[t].tank?1+.05*(o.tk||0):1)+fitClean(t,(o.fit||[])[i]).reduce((a,x)=>a+FV[x],0),0)*(1+.012*(o.up||[]).length)*10);
 const kept=(S,s)=>live(S,s).filter(u=>!u.drop).reduce((a,u)=>a+u.hp,0)/Math.max(1,s?S.duel.hp2:S.duel.hp1);
 // a rival's army lines up on the far side, the same way yours does on this one
-function deployFoe(S,o){const c=id(14,5);o.army.slice(0,MAXA).forEach((t,i)=>{const h=[...Array(N).keys()].filter(h=>free(S,h)&&col(h)>10&&ch(S,h)!=='F').sort((a,b)=>dist(a,c)-dist(b,c))[0];if(h===undefined)return;const u=mk(S,[t,col(h),row(h)],1),l=Math.min(LVMAX,(o.lv||[])[i]|0);S.units.push(fitOn(S,ascOn(star(S,u,l),(o.bl||[])[i]),(o.fit||[])[i]))})}
+function deployFoe(S,o){const c=id(14,5);o.army.slice(0,MAXA).forEach((t,i)=>{const h=[...Array(N).keys()].filter(h=>free(S,h)&&col(h)>10&&ch(S,h)!=='F').sort((a,b)=>dist(a,c)-dist(b,c))[0];if(h===undefined)return;const u=mk(S,[t,col(h),row(h)],1),l=Math.min(LVMAX,(o.lv||[])[i]|0);S.units.push(redOn(S,fitOn(S,ascOn(star(S,u,l),(o.bl||[])[i]),(o.fit||[])[i]),(o.rd||[])[i]))})}
 // ===== Endless: protect the flag from numbered waves. The key "sk|endless|mood|seed|army strength|d" =====
 // S.wv: the wave on the field, S.wt: the turn it came, S.drop: three supply drops to choose from
 const EDGE=[[],[],[],[]];for(let h=0;h<N;h++){const c=col(h),r=row(h);if(c===16&&r>1&&r<10)EDGE[0].push(h);if(r===0&&c>2&&c<14)EDGE[1].push(h);if(r===11&&c>2&&c<14)EDGE[2].push(h);if(c===0&&r>1&&r<10)EDGE[3].push(h)}
@@ -711,9 +723,9 @@ function aiStep(S,side){const M=MIS[S.m],mine=live(S,side),foe=live(S,1-side);if
    if(!best||bs>best.s)best={s:bs,u,h,bt,kind,rc,tq}}}
  if(!best){pool.forEach(u=>u.done=1);return[]}
  const{u,h,bt,kind,rc,tq}=best;let ev=[];if(h!==u.h)ev=move(S,u,h,rc).ev;u.done=1;
- if(u.hp>0&&!S.over){if(kind==='drop'){const d=bestDrop(u);if(d)ev=ev.concat(tactic(S,u,null,d[0]))}else if(kind==='shove'&&bt.hp>0)ev=ev.concat(tactic(S,u,bt));else if(kind==='atk'&&bt.hp>0){ev=ev.concat(tq?tactic(S,u,bt):attack(S,u,bt));if(T[u.t].run&&u.hp>0&&u.mv>1&&!u.again){u.again=1;delete u.done}}
+ if(u.hp>0&&!S.over){if(kind==='drop'){const d=bestDrop(u);if(d)ev=ev.concat(tactic(S,u,null,d[0]))}else if(kind==='shove'&&bt.hp>0)ev=ev.concat(tactic(S,u,bt));else if(kind==='atk'&&bt.hp>0){ev=ev.concat(tq?tactic(S,u,bt):attack(S,u,bt));if(runs(u)&&u.hp>0&&u.mv>1&&!u.again){u.again=1;delete u.done}}
   else if(kind==='fix')ev=ev.concat(repair(S,u,bt));
   else if(!u.acted){const n=foe.reduce((a,e)=>dist(e.h,u.h)<dist(a.h,u.h)?e:a);u.face=dirTo(u.h,n.h);ev.push({k:'face',id:u.id,face:u.face});ev=ev.concat(watch(S,u))}}
  if(u.done)delete u.again;return ev}
-return{ASCMAX,ascCost,ascSum,ascHp,ascD,starBase,starCap,starMin,FKIND,FGRP,FNAME,FSELL,fitG,fitR,fitD,fitH,fitM,fitA,fitOk,fitClean,fitText,fitOn,rollAtt,mvOf,lvMv,star,ELITE,eCache,elite,wavePay,DROPMAX,dropRoom,EASE,dropUnit,isDef,waveOf,waveIn,waveDue,offer,dropText,takeDrop,heldWaves,SIDES,WTUNE,RAR,RARS,rarOf,SCRAP,CRATE,rollCrate,foeAtk,whyNot,splashOn,planted,maxR,armyPower,DUELT,kept,GONE,TAC,tacOf,tacT,tactic,pushTo,arrivals,foeTac,OLD,LVMAX,STARLV,starCost,lvCost,lvHp,lvD,hasAir,tier,CI,MK,tkD,AA,might,size,ez,TK,isBoss,MAXA,START,SHOP,foes,waves,force,FORCE,FSK,free,ensure,UP,has,deploy,canPow,minable,layMine,limit,C,R,N,S3,T,TER,P,MIS,id,col,row,pos,NB,dist,dirTo,ch,elev,at,live,los,canHit,dmg,preview,reach,path,owRisk,owCover,start,move,attack,targets,watch,fixable,repair,power,endPlayer,endEnemy,aiStep,threat,mark,pvKey,pvStart,pvEnd,pvAct,pvHash}
+return{TRAIT,trOk,redCost,redSum,redN,redHp,redD,redM,redR,redClean,runs,ASCMAX,ascCost,ascSum,ascHp,ascD,starBase,starCap,starMin,FKIND,FGRP,FNAME,FSELL,fitG,fitR,fitD,fitH,fitM,fitA,fitOk,fitClean,fitText,fitOn,rollAtt,mvOf,lvMv,star,ELITE,eCache,elite,wavePay,DROPMAX,dropRoom,EASE,dropUnit,isDef,waveOf,waveIn,waveDue,offer,dropText,takeDrop,heldWaves,SIDES,WTUNE,RAR,RARS,rarOf,SCRAP,CRATE,rollCrate,foeAtk,whyNot,splashOn,planted,maxR,armyPower,DUELT,kept,GONE,TAC,tacOf,tacT,tactic,pushTo,arrivals,foeTac,OLD,LVMAX,STARLV,starCost,lvCost,lvHp,lvD,hasAir,tier,CI,MK,tkD,AA,might,size,ez,TK,isBoss,MAXA,START,SHOP,foes,waves,force,FORCE,FSK,free,ensure,UP,has,deploy,canPow,minable,layMine,limit,C,R,N,S3,T,TER,P,MIS,id,col,row,pos,NB,dist,dirTo,ch,elev,at,live,los,canHit,dmg,preview,reach,path,owRisk,owCover,start,move,attack,targets,watch,fixable,repair,power,endPlayer,endEnemy,aiStep,threat,mark,pvKey,pvStart,pvEnd,pvAct,pvHash}
 })();
