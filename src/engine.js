@@ -364,7 +364,7 @@ const rarOf=t=>RARS.find(r=>RAR[r].includes(t))||'common';
 // what a crate unit sells for. Always well under what the crates cost, on average
 const SCRAP={common:1,uncommon:3,rare:5,epic:9,legendary:14,mythic:20,limited:30};
 // p: chances in percent, in RARS order. sure: after this many crates in a row without that rarity or better, the next one has it
-const CRATE={common:{n:'Common crate',cost:3,p:[62,29,8,1,0,0]},rare:{n:'Rare crate',cost:8,p:[0,38,46.5,12,3,.5],sure:['epic',6]},mythic:{n:'Mythic crate',cost:15,p:[0,0,18,50,27.99,4,.01]},attach:{n:'Attachment crate',cost:5,p:[44,28,16,8,3,1]}};
+const CRATE={common:{n:'Common crate',cost:3,p:[62,29,8,1,0,0]},rare:{n:'Rare crate',cost:8,p:[0,38,46.5,12,3,.5],sure:['epic',6]},mythic:{n:'Mythic crate',cost:18,p:[0,0,18,59.99,18,4,.01]},attach:{n:'Attachment crate',cost:5,p:[44,28,16,8,3,1]}};
 // ===== Attachments. Three groups (0 vehicles, 1 squads, 2 helicopters) with three places each (0 gun, 1 protection, 2 movement): nine kinds, one of each in every rarity, 54 in all.
 // A unit's fit is [gun, protection, movement], each 0 (none) to 6 (Mythic). Kind = group*3 + place, and an attachment's number is kind*6 + rarity =====
 const FKIND=['Barrel','Armour','Wheels','Sights','Vest','Boots','Gun pods','Plating','Rotor'],FGRP=['Tanks and other vehicles','Squads','Helicopters'],FNAME=[['Longer barrel','Rifled barrel','High-velocity barrel','Tapered barrel','Siege barrel','Thunder barrel'],['Sandbags','Bolted plates','Side skirts','Welded armour','Layered armour','Fortress armour'],['Greased wheels','Rubber wheels','Sprung wheels','Wide wheels','Racing wheels','Storm wheels'],
