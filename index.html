@@ -2699,7 +2699,7 @@ const alive=()=>AC.list.filter(a=>!a.del),cur=()=>AC.list.find(a=>a.id===AC.cur&
 // units given to one account by hand. Each gift is handed over once, and prog.got remembers it
 const GIFT={amy10ibcetcigw:{rail1:'rail',cmdr1:'cmdr',karl1:'karl',sup50:50,cr100:100},amyartqs5ldf4m:{reaper1:'reaper',cr1000:1000,asc210:{asp:210}}};
 // the same for an online login, by its username: save ids are new there. The login is checked, not the name shown in the game, because anyone can change that one
-const GIFTN={bob3:{cr10m:1e7,asc1000:{asp:1000},matt15:{matt:15}},gus:{cr2000:2000,asc300:{asp:300},lreaper1:'reaper2'}};
+const GIFTN={bob3:{cr10m:1e7,asc1000:{asp:1000},matt15:{matt:15}},gus:{cr2000:2000,asc300:{asp:300},lreaper1:'reaper2',cr5000:5000,asc1000:{asp:1000}}};
 // the Reaper was given to Gus for a short while: it is taken back once, with the credits that covered it. One won from a crate later stays
 const takeBack=a=>{const p=a.prog;if(a.id!=='amy10ibcetcigw'||!p||a.del||!Array.isArray(p.got)||!p.got.includes('reaper1')||p.got.includes('reaperx'))return a;p.got.push('reaperx');if(!(p.own.reaper>0))return a;p.own.reaper--;p.comp-=E.SHOP.reaper;if(p.own.reaper<1){delete p.own.reaper;if(p.lv)delete p.lv.reaper;for(let i;(i=(p.army||[]).indexOf('reaper'))>=0;){p.army.splice(i,1);if(Array.isArray(p.fit))p.fit.splice(i,1)}}return a};
 // only bob3 has the full Reaper. One won from a crate before the change becomes the lesser one
