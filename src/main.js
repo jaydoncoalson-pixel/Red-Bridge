@@ -70,7 +70,7 @@ async function playOne(e){for(const _ of[0]){const v=UV.get(e.id);
  else if(e.k==='dash'){SND.engine(.6,1.5);if(v){v.lab();float(v.g.position.x,v.g.position.y+1.1,v.g.position.z,'Full throttle','good')}}
  else if(e.k==='lunge'){if(v)await fnLunge(v,e)}
  else if(e.k==='rise')await reaperRevive(e);
- else if(e.k==='undying'){if(v){float(v.g.position.x,v.g.position.y+1.5,v.g.position.z,'Immortal','good');if(v.fn&&!v.fn.busy)v.fn.hurt=1;await wait(.2)}}
+ else if(e.k==='undying'){if(v){float(v.g.position.x,v.g.position.y+1.5,v.g.position.z,'Immortal','good');if(v.fn&&!v.fn.busy&&v.fn.g?.k!=='parry')fnDo(v,'parry');await wait(.2)}}
  else if(e.k==='press'){for(const q of UV.values()){const u=q.rp&&S.units.find(x=>x.id===q.id);if(v&&u?.tc===3&&q.side===v.side&&E.dist(q.h,v.h)===1){reaperDo(q,'rally');await wait(.6)}}SND.flag();if(v){v.lab();float(v.g.position.x,v.g.position.y+1.1,v.g.position.z,'Press on','good')}}
  else if(e.k==='air')await strike(e.h)}}
 async function shoot(e){const a=UV.get(e.a),b=UV.get(e.b);if(!a||!b)return;const A=E.T[a.t],P=a.g.position,Z=b.g.position,mx=(P.x+Z.x)/2,mz=(P.z+Z.z)/2;{const q=V3(Z.x,0,Z.z).project(cam);focus(mx,mz,Math.abs(q.x)>.95||Math.abs(q.y)>.85)}if(e.ow)float(P.x,P.y+1.2,P.z,'Overwatch','warn');else if(e.counter)float(P.x,P.y+(a.fn?1.5:1.2),P.z,a.fn?'Riposte':'Return fire','warn');
@@ -78,7 +78,7 @@ async function shoot(e){const a=UV.get(e.a),b=UV.get(e.b);if(!a||!b)return;const
  const small=(a.M.sold&&!['sniper','zook','flamer','missile','tkill','pion','lancer','thund'].includes(a.t))||['recon','truck','quad','recov','mg','bike','half','scout','minig','chief','jeep','carrier','pz2','hmg','flak'].includes(a.t);
  if(e.par&&b.fn&&E.FLAMES.has(a.t)){await fnSpin(a,b,P,Z,dx,dz,far);return}
  if(e.par&&b.fn){await fnDeflect(a,b,P,Z,dx,dz,far,e.par);return}
- if(b.fn&&!b.fn.busy&&far<2&&a.fn){fnDo(b,'parry');float(Z.x,Z.y+1.5,Z.z,'Parry','good')}
+ if(b.fn&&!b.fn.busy&&(a.fn||a.rp)){fnDo(b,'parry');float(Z.x,Z.y+1.5,Z.z,'Parry','good')}
  if(a.fn){await fnShot(a,b,P,Z,hit,dx,dz,far,e.counter);return}
  if(isRp(a.t)){await reapShot(a,b,P,Z,hit,dx,dz,far,e.counter);return}
  if(a.t==='rail'){await railShot(a,b,P,Z,hit,dx,dz,far);return}
