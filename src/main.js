@@ -36,7 +36,7 @@ const wrecks=[];const wreckM=new THREE.MeshStandardMaterial({color:0x2a2522,roug
 let gt=0;const waits=[];const wait=s=>new Promise(r=>waits.push({t:gt+s,r}));const tweens=[];const tween=(d,f)=>new Promise(r=>tweens.push({t:0,d,f,r}));
 const angTo=(v,x,z)=>-Math.atan2(z-v.g.position.z,x-v.g.position.x);const turnTo=(a,b)=>{let d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return a+d};
 function focus(x,z,force){const p=V3(x,0,z).project(cam);if(force||Math.abs(p.x)>.62||p.y>.6||p.y<-.42){view.tx=x;view.tz=z}}
-function float(x,y,z,t,cls=''){/* nothing is ever written over the Fencer */for(const v of UV.values())if(v.fn&&Math.hypot(v.g.position.x-x,v.g.position.z-z)<.4)return;const d=document.createElement('div');d.className='fl '+cls;d.textContent=t;$('labels').append(d);floats.push({d,p:V3(x,y,z),t:0})}const floats=[];
+function float(x,y,z,t,cls=''){const d=document.createElement('div');d.className='fl '+cls;d.textContent=t;$('labels').append(d);floats.push({d,p:V3(x,y,z),t:0})}const floats=[];
 // ---- which engine a vehicle has: a Soviet diesel, an American radial, a big Ford V8, a German petrol twelve, a giant, a car or a motorbike ----
 const MOTOR={dsl:'tank td flame mtank is2 is3 matilda amph',rad:'sherman jumbo rtank recov priest small twin',v8:'pershing churchill raider',hvy:'mammoth behemoth karl rail colossus reaper2',bik:'bike',car:'recon truck jeep ambul supply rocket half puma carrier r35'},
  TRKH='heavy titan hunter storm is2 is3 mtank mammoth behemoth karl rail colossus churchill jumbo',TYR='recon truck jeep ambul supply rocket puma bike';
@@ -70,15 +70,15 @@ async function playOne(e){for(const _ of[0]){const v=UV.get(e.id);
  else if(e.k==='dash'){SND.engine(.6,1.5);if(v){v.lab();float(v.g.position.x,v.g.position.y+1.1,v.g.position.z,'Full throttle','good')}}
  else if(e.k==='lunge'){if(v)await fnLunge(v,e)}
  else if(e.k==='rise')await reaperRevive(e);
- else if(e.k==='undying'){if(v){float(v.g.position.x,v.g.position.y+1.5,v.g.position.z,'Immortal','good');if(v.fn&&!v.fn.busy&&v.fn.g?.k!=='parry')fnDo(v,'parry');await wait(.2)}}
+ else if(e.k==='undying'){if(v){if(v.fn&&!v.fn.busy&&v.fn.g?.k!=='parry')fnDo(v,'parry');await wait(.2)}}
  else if(e.k==='press'){for(const q of UV.values()){const u=q.rp&&S.units.find(x=>x.id===q.id);if(v&&u?.tc===3&&q.side===v.side&&E.dist(q.h,v.h)===1){reaperDo(q,'rally');await wait(.6)}}SND.flag();if(v){v.lab();float(v.g.position.x,v.g.position.y+1.1,v.g.position.z,'Press on','good')}}
  else if(e.k==='air')await strike(e.h)}}
-async function shoot(e){const a=UV.get(e.a),b=UV.get(e.b);if(!a||!b)return;const A=E.T[a.t],P=a.g.position,Z=b.g.position,mx=(P.x+Z.x)/2,mz=(P.z+Z.z)/2;{const q=V3(Z.x,0,Z.z).project(cam);focus(mx,mz,Math.abs(q.x)>.95||Math.abs(q.y)>.85)}if(e.ow)float(P.x,P.y+1.2,P.z,'Overwatch','warn');else if(e.counter)float(P.x,P.y+(a.fn?1.5:1.2),P.z,a.fn?'Riposte':'Return fire','warn');
+async function shoot(e){const a=UV.get(e.a),b=UV.get(e.b);if(!a||!b)return;const A=E.T[a.t],P=a.g.position,Z=b.g.position,mx=(P.x+Z.x)/2,mz=(P.z+Z.z)/2;{const q=V3(Z.x,0,Z.z).project(cam);focus(mx,mz,Math.abs(q.x)>.95||Math.abs(q.y)>.85)}if(e.ow)float(P.x,P.y+1.2,P.z,'Overwatch','warn');else if(e.counter&&!a.fn)float(P.x,P.y+1.2,P.z,'Return fire','warn');
  const ang=angTo(a,Z.x,Z.z);if(a.t==='bunker'||a.t==='fort'||(a.tur&&a.M.turret&&!a.M.crew&&(e.counter||e.ow)))a.turT=ang-a.yaw;else a.tyaw=ang;await wait(.3);const dx=Math.cos(ang),dz=-Math.sin(ang),far=Math.hypot(Z.x-P.x,Z.z-P.z),hit=V3(Z.x-dx*.12,Z.y+.26,Z.z-dz*.12);
  const small=(a.M.sold&&!['sniper','zook','flamer','missile','tkill','pion','lancer','thund'].includes(a.t))||['recon','truck','quad','recov','mg','bike','half','scout','minig','chief','jeep','carrier','pz2','hmg','flak'].includes(a.t);
  if(e.par&&b.fn&&E.FLAMES.has(a.t)){await fnSpin(a,b,P,Z,dx,dz,far);return}
  if(e.par&&b.fn){await fnDeflect(a,b,P,Z,dx,dz,far,e.par);return}
- if(b.fn&&!b.fn.busy&&(a.fn||a.rp)){fnDo(b,'parry');float(Z.x,Z.y+1.5,Z.z,'Parry','good')}
+ if(b.fn&&!b.fn.busy&&(a.fn||a.rp))fnDo(b,'parry');
  if(a.fn){await fnShot(a,b,P,Z,hit,dx,dz,far,e.counter);return}
  if(isRp(a.t)){await reapShot(a,b,P,Z,hit,dx,dz,far,e.counter);return}
  if(a.t==='rail'){await railShot(a,b,P,Z,hit,dx,dz,far);return}
