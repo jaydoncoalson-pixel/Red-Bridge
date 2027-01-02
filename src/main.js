@@ -36,7 +36,7 @@ const wrecks=[];const wreckM=new THREE.MeshStandardMaterial({color:0x2a2522,roug
 let gt=0;const waits=[];const wait=s=>new Promise(r=>waits.push({t:gt+s,r}));const tweens=[];const tween=(d,f)=>new Promise(r=>tweens.push({t:0,d,f,r}));
 const angTo=(v,x,z)=>-Math.atan2(z-v.g.position.z,x-v.g.position.x);const turnTo=(a,b)=>{let d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return a+d};
 function focus(x,z,force){const p=V3(x,0,z).project(cam);if(force||Math.abs(p.x)>.62||p.y>.6||p.y<-.42){view.tx=x;view.tz=z}}
-function float(x,y,z,t,cls=''){const d=document.createElement('div');d.className='fl '+cls;d.textContent=t;$('labels').append(d);floats.push({d,p:V3(x,y,z),t:0})}const floats=[];
+function float(x,y,z,t,cls=''){/* nothing is ever written over the Fencer */for(const v of UV.values())if(v.fn&&Math.hypot(v.g.position.x-x,v.g.position.z-z)<.4)return;const d=document.createElement('div');d.className='fl '+cls;d.textContent=t;$('labels').append(d);floats.push({d,p:V3(x,y,z),t:0})}const floats=[];
 // ---- which engine a vehicle has: a Soviet diesel, an American radial, a big Ford V8, a German petrol twelve, a giant, a car or a motorbike ----
 const MOTOR={dsl:'tank td flame mtank is2 is3 matilda amph',rad:'sherman jumbo rtank recov priest small twin',v8:'pershing churchill raider',hvy:'mammoth behemoth karl rail colossus reaper2',bik:'bike',car:'recon truck jeep ambul supply rocket half puma carrier r35'},
  TRKH='heavy titan hunter storm is2 is3 mtank mammoth behemoth karl rail colossus churchill jumbo',TYR='recon truck jeep ambul supply rocket puma bike';
