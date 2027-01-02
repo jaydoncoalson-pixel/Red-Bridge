@@ -1,6 +1,6 @@
 // ===== FRIENDS and friendly battles. Two people play each other live: each game sends its orders, and the other one plays them back. Needs firestore.rules published =====
 // names/<username> finds a login. friends/<uid_uid> is a request, then a friendship. battles/<uid_uid> is the one battle those two can have. seen/<uid> says when somebody was last here
-const FRMAX=40,PVER=3,ASKT=15*60e3,ONT=5*60e3,frPair=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+const FRMAX=40,PVER=4,ASKT=15*60e3,ONT=5*60e3,frPair=(a,b)=>a<b?a+'_'+b:b+'_'+a;
 const FR=(()=>{let X=null,state='off',links=new Map(),games=new Map(),seen={},off=[],beat=0,beats=0,look=0,gen=0,note='',del='',hush=new Set(),mine=new Set(),popK='';
  const ref=(...p)=>X.F.doc(X.db,...p),other=l=>l.u.find(x=>x!==X.uid),now=()=>X.F.serverTimestamp(),ms=t=>t?.toMillis?.()??Date.now();
  const denied=e=>e?.code==='permission-denied';
