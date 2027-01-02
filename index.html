@@ -1924,7 +1924,7 @@ function fnFringeG(){const L=[],rn=rand(19),PT=.011;
 function fnCapG(){const R=[[-.006,-.012,.014,.018],[-.011,.008,.036,.042],[-.014,.04,.05,.0575],[-.012,.085,.0555,.0605],[-.006,.118,.055,.058],[0,.132,.03,.03]],n=30,m=14,P=[],U=[],I=[];for(let j=0;j<=m;j++){const f=j/m*(R.length-1),i=Math.min(R.length-2,f|0),k=f-i,a=R[i],b=R[i+1];for(let q=0;q<=n;q++){const t=q/n*6.2832,c=c=>lerp(a[c],b[c],k);P.push(c(0)+Math.cos(t)*c(2),c(1),Math.sin(t)*c(3));const s=q/n*9%2;U.push(.045+.16*(s<1?s:2-s),.95-.42*(1-j/m))}}for(let j=0;j<m;j++)for(let q=0;q<n;q++){const a=j*(n+1)+q;I.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.scale(1,1.07,1);g.computeVertexNormals();return g}
 
-// ===== THE FENCER: one duelist in a feathered beret, posed every frame. Feet and hands are placed first, then knees and elbows are worked out from them =====
+// ===== THE FENCER: one duelist in a musketeer's hat, posed every frame. Feet and hands are placed first, then knees and elbows are worked out from them =====
 // She faces +x and is about 1.1 tall before FNS. A pose is 24 numbers: hip xyz, lean, turn, front foot, back foot, sword hand, free hand, blade direction, nod, back foot turn, sideways lean, head tilt
 const FNS=1.24,FNL={th:.28,sh:.27,ua:.155,fa:.15,blade:.64};
 const FNP={
@@ -1932,7 +1932,7 @@ const FNP={
  low:[-.02,.4,0,.1,.5,.23,.03,.03,-.21,.03,-.05,.33,.6,.07,-.26,.78,-.13,1,.22,-.05,0,1.2],
  /* at ease: weight on one leg, ankles crossed, the rapier planted like a cane and a hand on her hip */rest:[.005,.543,-.012,-.035,-.12,.105,.045,-.075,-.035,.03,-.045,.15,.652,.19,-.015,.632,-.112,.05,-1,.05,.03,.35,.085,-.1],
  open:[0,.538,-.03,-.03,-.05,.11,.03,.085,-.035,.03,-.06,.15,.652,.2,-.015,.63,-.122,.05,-1,.05,.02,.45,.07,-.09],
- hat:[.005,.543,-.012,-.02,-.12,.105,.045,-.075,-.035,.03,-.045,.15,.652,.19,.062,1.0,-.066,.05,-1,.05,.17,.35,.085,-.06],
+ hat:[.005,.543,-.012,-.02,-.12,.105,.045,-.075,-.035,.03,-.045,.15,.652,.19,.085,.965,-.1,.05,-1,.05,.17,.35,.085,-.06],
  over:[0,.538,-.03,-.05,-.1,.11,.03,.085,-.035,.03,-.06,.16,.63,.165,-.015,.63,-.122,-.6,.79,.14,-.05,.45,.03,.07],
  stand:[0,.515,0,0,.25,.06,.03,.05,-.05,.03,-.05,.17,.47,.17,-.06,.5,-.2,.75,-.6,.15,0,.5],
  salute:[0,.515,0,-.03,-.35,.06,.03,.05,-.05,.03,-.05,.16,.8,.05,-.07,.5,-.2,.06,1,0,.1,.5],
@@ -1974,11 +1974,12 @@ function fnGeo(side){if(FNG[side])return FNG[side];const C=FNC[side],cl={ro:.88}
   ...[[.07,.262,.021,.05],[.087,.232,.03,.045],[.097,.205,.024,.04]].map(([x,y,w,h],i)=>part(new THREE.CylinderGeometry(w*.55,w,h,5),C.white,{ro:.95,ry:i*.5,s:[.5,1,1],p:[x-.006,y,(i%2?-.006:.004)]})),box(.022,.022,.026,.046,.293,0,C.white,{ro:.95}),
   cyl(.0185,.0185,.008,.066,.262,.05,C.trim,{...gold,rz:-1.3,ry:-.6},8),cyl(.0125,.0125,.01,.0675,.262,.051,C.coat2,{rz:-1.3,ry:-.6},8),ball(.0055,.073,.262,.053,C.trim,gold),
   part(new THREE.TorusGeometry(.026,.0022,4,10,3.14),C.trim,{...gold,rz:3.14,ry:1.15,p:[.073,.243,.03]})],.84);
- // ---- head: face, beret, feather
+ // ---- head: face, hat, feather
  const eye=q=>{const t=-q*.42,z=q*.0235,x=.0545,b=(h,w,dx,dy,dz,c,rx=0)=>box(.003,h,w,x+dx,.066+dy,z+dz*q,c,{ro:.5,ry:t,rx:rx*q});return[b(.0175,.0245,0,0,0,C.white),b(.0175,.0135,.0013,0,-.001,C.eye),b(.0085,.0055,.0024,0,-.001,0x24100a),b(.0042,.0035,.0032,.004,.002,0xffffff),b(.0045,.0275,.0022,.0085,.001,0x1c1216,-.2),b(.0032,.027,.003,.0185,0,C.hair2,-.28)]};
  /* soft feather: a spine with short barbs both ways, lying back along the side of the hat */
  const quill=(P,w,n,l0)=>{const sp=new THREE.CatmullRomCurve3(P.map(p=>V3(...p))),o=[fnLock([0,.25,.5,.75,1].map(k=>sp.getPoint(k).toArray()),w*.55,C.plume,.5,{ro:.95})];for(let i=0;i<n;i++)for(const q of[1,-1]){const k=.1+i/n*.84,p=sp.getPoint(k),T=sp.getTangent(k),l=l0*(.55+.9*Math.sin(Math.PI*Math.min(1,k*.8+.12))),U=V3(0,1,0).addScaledVector(T,-T.y).normalize();o.push(fnLock([[p.x-T.x*.008,p.y-T.y*.008,p.z],[p.x+T.x*l*.45+U.x*q*l*.3,p.y+T.y*l*.45+U.y*q*l*.3,p.z+T.z*l*.45+.004],[p.x+T.x*l+U.x*q*l*.46,p.y+T.y*l+U.y*q*l*.46-.003,p.z+T.z*l+.002]],w*.62,C.plume,.35,{ro:.95}))}return o};
- const hat=(()=>{/* beret: soft, full, and worn to one side */return[S([[-.003,.105,0,.062,.063],[-.003,.107,0,.0665,.0675],[-.004,.122,0,.0665,.0675],[-.004,.124,0,.06,.061]],22,C.trim,gold),...fnSheet(18,7,(u,v)=>{const q=[[-.004,.119,0,.0625],[-.01,.125,-.006,.08],[-.018,.136,-.014,.091],[-.022,.149,-.018,.09],[-.022,.161,-.016,.076],[-.02,.169,-.012,.05],[-.018,.172,-.01,.022],[-.018,.173,-.01,.001]][Math.round(v*7)],a=u*TAU,k=q[3]*(1+.018*Math.sin(a*6+1));return[q[0]+Math.cos(a)*k,q[1]-.11*(Math.sin(a)*-k)*(q[1]>.13?1:0),q[2]+Math.sin(a)*k]},()=>C.coat),cyl(.0025,.0035,.014,-.018,.178,-.01,C.coat2,{},6),...quill([[.05,.125,.044],[.035,.172,.07],[0,.214,.09],[-.045,.232,.106],[-.085,.222,.116]],.017,7,.036),part(new THREE.OctahedronGeometry(.0115,0),C.trim,{...gold,s:[.7,1.2,1],p:[.05,.127,.044]})]})();
+ const hat=(()=>{/* cavalier: round and wide, pinned up on one side */const br=(u,v)=>{const a=u*TAU,pin=Math.pow(Math.max(0,Math.cos(a-1.75)),2.2),w=.07*(1-.3*pin),R=.06+v*w*(1-.35*pin*v);return[Math.cos(a)*R*1.06-.004,.116+v*(.012-.02*v)+pin*v*v*.075-.008*v*v*Math.cos(2*a)*(1-pin),Math.sin(a)*R]};
+   return[...fnSheet(40,6,br,(i,j)=>j===5?C.trim:C.coat),S([[-.004,.108,0,.061,.061],[-.004,.128,0,.0605,.0605],[-.006,.165,0,.057,.057],[-.008,.18,0,.048,.048],[-.009,.188,0,.03,.03],[-.009,.19,0,.006,.006]],14,C.coat),S([[-.004,.116,0,.064,.064],[-.004,.118,0,.0665,.0665],[-.005,.134,0,.0635,.0635],[-.005,.135,0,.06,.06]],14,C.trim,gold),...quill([[.03,.14,.066],[-.005,.178,.082],[-.055,.196,.09],[-.11,.18,.088],[-.155,.14,.08]],.022,9,.05),cyl(.011,.011,.006,.03,.14,.064,C.trim,{...gold,rx:1.57,ry:0},8)]})();
  G.head=fnFlat([S([[0,-.045,0,.021,.021],[0,.03,0,.021,.021]],8,C.skin,{ro:.7}),S([[.033,.009,0,.009,.009],[.022,.018,0,.028,.027],[.011,.037,0,.0425,.043],[.004,.058,0,.0515,.051],[.001,.085,0,.055,.054],[0,.115,0,.052,.052]],16,C.skin,{ro:.7}),
   part(new THREE.ConeGeometry(.0045,.014,4),C.skin,{ro:.7,rz:-.35,p:[.0565,.052,0]}),box(.002,.0024,.013,.0485,.031,0,0x9a4a3c),...eye(1),...eye(-1),
   ...hat],1,1.07);
