@@ -56,16 +56,19 @@ const FR=(()=>{let X=null,state='off',links=new Map(),games=new Map(),seen={},of
 // at: how many orders of the log are already in S. held: your last move, kept back while it can still be undone
 const PV=(()=>{let T=null,running=false;const nap=t=>new Promise(r=>setTimeout(r,t)),ROW=/^(\d{1,5})\|([a-z]),(-?\d{1,4}),(-?\d{1,4})\|([0-9a-z]{1,8})$/;
  const read=(x,i)=>{const m=ROW.exec(x);return m&&+m[1]===i?{a:[m[2],+m[3],+m[4]],h:m[5]}:null};
- function broke(t){if(!T)return;T.bad=t;ui();banner('Battle stopped',t)}
+ function broke(t){if(!T)return;FCL.stop();T.bad=t;ui();banner('Battle stopped',t)}
  async function open(id,g,a,b,opp){const seat=g.host?0:1;E.ensure(g.m);const s=E.pvStart(g.m,a,b,seat);s.pv=s.lx=1;/* lx: these levels are already the new kind, see norm */s.duel={...s.duel,name:opp.name};const t={id,k:g.k,opp,at:0,held:[],inn:[],bad:'',quit:g.q||'',dead:0,last:Date.now()};
   const old=Array.isArray(g.log)?g.log:[];for(;t.at<old.length;t.at++){const r=read(old[t.at],t.at);if(!r||!E.pvAct(s,r.a)||E.pvHash(s)!==r.h){t.bad='The two games got out of step.';break}}
   if(s.over)return;const back=t.at>0;T=t;auto=false;duSpd=1;document.body.classList.add('pv');await enter(g.m,s);if(T!==t)return;if(S.seat){view.tx-=6;view.x=view.tx}ui();if(t.bad)return broke(t.bad);
-  await banner(S.side?`${hs(opp.name)}'s turn`:'Your turn',back?'Welcome back':S.first?`${hs(opp.name)} goes first`:'You go first');pump()}
+  await banner(S.side?`${hs(opp.name)}'s turn`:'Your turn',back?'Welcome back':S.first?`${hs(opp.name)} goes first`:'You go first');if(T!==t)return;if(S.clash){/* somebody left in the middle of a clash: carry on with it */busy=true;ui();await play([{k:'clash',a:S.clash.a,b:S.clash.b}]);if(T!==t)return;if(S.over)return end();busy=false;ui()}pump()}
  // every order you give, right after the rules have carried it out
  function rec(a){if(!T||T.bad)return;const row=i=>`${i}|${a[0]},${a[1]??0},${a[2]??0}|${E.pvHash(S)}`,l=T.held.at(-1);if(a[0]==='f'&&l?.a[0]==='f'&&l.a[1]===a[1]){l.a=a;l.r=row(T.at-1);return}
   const e={a,r:row(T.at)};T.at++;if(undo||a[0]==='f'){send();T.held=[e]}else{T.held.push(e);send()}}
  function send(){if(!T||!T.held.length&&!S.over)return;const t=T,r=T.held.map(e=>e.r);T.held=[];if(r.length)FR.post(t.id,t.k,r,!!S.over).catch(e=>{console.error(e);if(T===t&&!S.over)broke('Your last order could not be sent.')})}
  const unrec=()=>{if(T&&T.held.length){T.held=[];T.at--}};
+ // the end of a clash. The one who was attacked sends their clicks first; the attacker waits for them and answers with their own, which decides it
+ async function clash(n,att){const t=T;if(!t||t.bad)return null;if(!att){const a=['c',1,n];if(!E.pvAct(S,a)){broke('The two games got out of step.');return null}rec(a);return[]}
+  if(S.clash?.n===undefined){/* already there if you came back after it was sent */while(T===t&&!t.bad&&!t.quit&&!t.inn.length)await nap(80);if(T!==t||t.bad)return null;if(!t.inn.length){S.clash=null;setTimeout(pump,120);return null}const[i,x]=t.inn.shift(),r=read(x,i);if(i!==t.at||!r||r.a[0]!=='c'||r.a[1]!==1||!E.pvAct(S,r.a)||E.pvHash(S)!==r.h){broke('The two games got out of step.');return null}t.at++}const a=['c',0,n],ev=E.pvAct(S,a);rec(a);return ev}
  // news from the other game
  function feed(g){if(!T||T.dead)return;const L=Array.isArray(g.log)?g.log:[];for(let i=T.at+T.inn.length;i<L.length;i++)T.inn.push([i,L[i]]);if(g.q&&g.q===T.opp.uid)T.quit=g.q;pump()}
  const gone=()=>{if(T&&!T.dead&&!T.bad&&!S.over&&!T.inn.length)broke('The battle was cancelled.')};
@@ -78,9 +81,9 @@ const PV=(()=>{let T=null,running=false;const nap=t=>new Promise(r=>setTimeout(r
  async function turn(){if(busy||S.side||menu||T?.bad)return;const t=T;SND.horn();busy=true;sel=rc=null;mode=undo=null;showThreat=false;drawPath(null);const ev=E.pvEnd(S);rec(['e',0,0]);ui();await play(ev);if(T!==t)return;sweepField();busy=false;if(S.over)return end();ui();await banner(`${hs(t.opp.name)}'s turn`,'');pump()}
  async function end(){const t=T;if(!t||t.dead)return;t.dead=1;busy=true;ui();const o=S.over;if(!o.draw)FR.tally(t.opp.uid,o.win);await wait(1.1);if(T!==t)return;o.win||o.draw?SND.win():SND.lose();const r=prog.fw?.[t.opp.uid]||[0,0],n=hs(t.opp.name),left=E.live(S,0).length;
   $('res').innerHTML=`<h1>${o.draw?'A draw':o.win?'You won':`${n} won`}</h1><p>${hs(o.why)}</p><div class="du"><h3>You and ${n}</h3><p>You have won ${r[0]} and lost ${r[1]} friendly battles. ${left?`You had ${left} unit${left===1?'':'s'} left on the field.`:''}</p></div><nav><button class="main" data-pv="again">${ic('duel')}Ask for a rematch</button><button data-pv="list">Friends</button><button data-go="menu">Main menu</button></nav>`;$('res').className=o.win?'win':'';$('end-s').hidden=false;$('res').querySelector('nav button').focus({preventScroll:true})}
- function leave(){if(!T)return;send();T=null;document.body.classList.remove('pv');setTimeout(FR.pop,400)}
+ function leave(){if(!T)return;FCL.stop();send();T=null;document.body.classList.remove('pv');setTimeout(FR.pop,400)}
  function giveUp(){if(!T)return;const t=T;send();FR.post(t.id,t.k,[],true,true).catch(console.error);S.over={win:0,why:'You gave up.'};end()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&T&&!S.over)send()});
- return{get on(){return!!T},get k(){return T?.k},get name(){return T?.opp.name||''},get id(){return T?.id},get bad(){return T?.bad||''},open,rec,unrec,feed,gone,turn,end,leave,giveUp}})();
+ return{get on(){return!!T},get k(){return T?.k},get name(){return T?.opp.name||''},get id(){return T?.id},get bad(){return T?.bad||''},open,rec,unrec,feed,gone,turn,end,leave,giveUp,clash}})();
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.fr)FR.act(D.fr,D.id);if(D.pv){SND.click();const id=PV.id;toMenu();$('title').hidden=true;show('friends');FR.peek();if(D.pv==='again')FR.invite(id)}});
 document.addEventListener('submit',e=>{if(e.target.id!=='fradd')return;e.preventDefault();FR.add($('frn').value)});
