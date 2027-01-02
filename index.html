@@ -2110,8 +2110,8 @@ const miniOf=a=>`<div class="mini">${a.map(t=>`<div>${thumb(t,0,2)}${E.T[t].n}</
 // A reward is a number of credits, a paint, unit+paint, c:<crate> or a:<ascension points>. The only unit is the last step
 const PASS=[2,'c:common',2,'green','a:10', 3,'c:attach','tan',3,'c:rare', 3,'white','a:10',3,'c:attach', 'navy',4,'c:common','a:15','c:rare', 4,'teal','c:attach',4,'a:20',
  'ash',4,'c:rare',5,'olive', 'c:attach',5,'a:20','plum','c:rare', 5,'c:attach','black',6,'a:25', 'rust',6,'c:rare','a:25','c:mythic', 6,'crimson','c:rare','a:40','mammoth+gold'],PN=PASS.length;
-// how much XP step i takes: 100 for the first ten, 25 more for every ten after that
-const passNeed=i=>100+25*(i/10|0);
+// how much XP step i takes: 250 for the first ten, 75 more for every ten after that. 20,000 in all
+const passNeed=i=>250+75*(i/10|0);
 function passGift(i){const r=PASS[i];if(typeof r==='number')return{s:r,txt:CR(r)};if(r.startsWith('c:')){const c=r.slice(2);return{s:0,c,txt:`a free ${E.CRATE[c].n}`}}if(r.startsWith('a:')){const a=+r.slice(2);return{s:0,a,txt:`${a} ascension points`}}const[u,p]=PAINTS[r]?[null,r]:r.split('+');return{u,p,s:0,txt:[u&&E.T[u].n,p&&`${PAINTS[p][0]} paint`].filter(Boolean).join(' and ')}}
 const paintHas=k=>k==='blue'||prog.pb.includes(k)||prog.pp.includes(k);
 // the pass before this one had other steps. WASP: the step that gave each paint, so paints already collected stay. pv3 marks an account that has moved over
