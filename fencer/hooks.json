@@ -1,0 +1,312 @@
+[
+ {
+  "find": " fort:{n:'The Citadel'",
+  "replace": " fencer:{n:'The Fencer',cls:'soft',hp:24,mv:8,r:[1,1],atk:[500,500,500],arm:0,v:28,foot:1,wild:1,pierce:1,parry:1,immortal:1,bare:1,pas:['Immortal Parry','Nothing can destroy her. Bullets, rockets and tank shells do no damage: she knocks each one away in its own random direction behind her, and it damages the first unit it hits, friend or foe.'],tip:'An immortal duelist with a rapier. She answers attacks from the next hex with a full-strength thrust. Mortars, howitzers, flames, mines and blades still hurt her, but never below 1 strength.'},\n fort:{n:'The Citadel'",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "const AA={reaper:28,",
+  "replace": "const AA={fencer:500,reaper:28,",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": " rally:['Rally','A neighbour that has already acted may move and act again.'],",
+  "replace": " rally:['Rally','A neighbour that has already acted may move and act again.'],\n lunge:['Lunge','Dash up to 3 hexes to an enemy and strike for 4 more damage, with no return fire. Overwatch is too slow to catch her.'],",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "drop:'cmdr'};",
+  "replace": "drop:'cmdr',lunge:'fencer'};",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "function tacT(S,u,from=u.h){",
+  "replace": "// where a Lunge ends: the free hex beside the target that is nearest to him, or -1\nfunction lungeTo(S,u,d,from=u.h){const n=dist(from,d.h);if(n===1)return from;if(n>4||T[d.t].air||!los(S,from,d.h))return -1;const mn=mineSet(S,1-u.side),[x,z]=pos(from);let b=-1,bd=99;for(const g of NB[d.h]){if(g<0||dist(from,g)>3||at(S,g)||mn.has(g)||!TER[ch(S,g)][1])continue;const[p,q]=pos(g),k=Math.hypot(p-x,q-z);if(k<bd-.01){bd=k;b=g}}return b}\nfunction tacT(S,u,from=u.h){",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "else if(k==='supp')o.units=targets(S,u,from).filter(e=>!isBoss(MIS[S.m],e.t));",
+  "replace": "else if(k==='supp')o.units=targets(S,u,from).filter(e=>!isBoss(MIS[S.m],e.t));else if(k==='lunge')o.units=E1.filter(e=>!T[e.t].air&&lungeTo(S,u,e,from)>=0);",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "if(k==='aim'||k==='supp')return ev.concat(attack(S,u,x,k));",
+  "replace": "if(k==='aim'||k==='supp')return ev.concat(attack(S,u,x,k));\n if(k==='lunge'){const g=lungeTo(S,u,x);if(g!==u.h){ev.push({k:'lunge',id:u.id,h:g,b:x.id});u.h=g;u.moved=1}ev.push(...attack(S,u,x,k));if(u.hp>0&&!S.over)capture(S,u,ev);return ev}",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": " const r=dmg(S,a,d,from,{tac}),left",
+  "replace": " if(tac==='lunge'){const g=lungeTo(S,a,d,from);if(g>=0)from=g}const r=dmg(S,a,d,from,{tac}),left",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "!d.sup&&tac!=='supp'&&canHit",
+  "replace": "!d.sup&&tac!=='supp'&&tac!=='lunge'&&canHit",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "if(o.tac==='aim')p.push(['Aimed shot',3]);",
+  "replace": "if(o.tac==='aim')p.push(['Aimed shot',3]);if(o.tac==='lunge')p.push(['Lunge',4]);",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "if(o.counter||o.tac==='supp')n=Math.max(1,n>>1);",
+  "replace": "if(o.counter&&!A.parry||o.tac==='supp')n=Math.max(1,n>>1);if(D.parry&&A.parry&&n>1){const q=n+1>>1;p.push(['Parried',q-n]);n=q}",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "n=d.hp}return{n,parts:p}}",
+  "replace": "n=d.hp}if(undying(S,d)&&n>=d.hp){p.push(['Immortal',d.hp-1-n]);n=d.hp-1}return{n,parts:p}}",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "const A=T[a.t],D=T[d.t];if(A.one)return",
+  "replace": "const A=T[a.t],D=T[d.t];if(canParry(a,d)){const q=A.one?1:atkOf(a.t,D.cls);return{n:0,par:1,parts:[['Base',q],['Parried',-q]]}}if(A.one)return",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "// Exact damage with a readable breakdown.",
+  "replace": "// ===== THE FENCER'S PARRY: which weapons she can knock away, and where the shot goes. This is the one random thing in the game =====\nconst undying=(S,u)=>!!T[u.t].immortal&&!(S.mortal||[]).includes(u.side),NOPAR=new Set(['flame','flamer','fencer','reaper','reaper2']),canParry=(a,d)=>!!T[d.t].parry&&!T[a.t].no&&!NOPAR.has(a.t)&&(!T[a.t].ind||a.t==='rocket'||a.t==='rtank');\n// follows the shot from her hex, up to 75 degrees either side of straight back, to the first unit in the way, a mountain or the edge of the map. Another Fencer can knock it on again\nconst SHOTS={};for(const[n,l]of[[8,'rifles mg hmg guard jump eng officer general signal mount medic bike half recon truck quad recov scout minig chief jeep carrier pz2 flak rocket rtank rocketh skyfort'],[4,'gunship'],[3,'stealth'],[2,'strike sniper fort']])for(const t of l.split(' '))SHOTS[t]=n;\n// every bullet and rocket gets a path of its own, and carries its share of the damage\nconst bounce=(S,a,d,k=1)=>Array.from({length:SHOTS[a.t]||1},()=>bounce1(S,a,d,k));\nfunction bounce1(S,a,d,k){const o=[];let[x,z]=pos(a.h),me=d;for(let hop=0;hop<4;hop++){const[x1,z1]=pos(me.h),an=Math.atan2(z1-z,x1-x)+(Math.random()*2-1)*1.3,cx=Math.cos(an),cz=Math.sin(an);let hit=null,ex=x1,ez=z1;for(let s=.3;s<=10.5;s+=.15){const px=x1+cx*s,pz=z1+cz*s;let b=-1,bd=.95;for(let h=0;h<N;h++){const[u,v]=pos(h),q=Math.hypot(u-px,v-pz);if(q<bd){bd=q;b=h}}if(b<0)break;ex=px;ez=pz;if(elev(S,b)>2)break;const t=b!==me.h&&at(S,b);if(t&&bd<.75){hit=t;break}}\n  if(!hit){o.push({x:ex,z:ez,v:null});break}const[hx,hz]=pos(hit.h);if(canParry(a,hit)&&hop<3){o.push({x:hx,z:hz,v:hit.id});x=x1;z=z1;me=hit;continue}\n  const D=T[hit.t];let n=(T[a.t].one?1:atkOf(a.t,D.cls))-(D.air||T[a.t].pierce?0:TER[ch(S,hit.h)][3]);if(D.cls!=='soft'&&!D.air){let q=Math.abs(dirTo(hit.h,me.h)-hit.face);q=Math.min(q,6-q);n+=q===3?3:q===2?1:-D.arm}o.push({x:hx,z:hz,v:hit.id,n:Math.max(1,Math.round(n*k)),by:me.id});break}return o}\nfunction landed(S,par,ev){const m=new Map();for(const l of par){const q=l[l.length-1];if(!q.n)continue;const e=m.get(q.v)||{n:0,by:q.by};e.n+=q.n/par.length;m.set(q.v,e)}for(const[v,e]of m){const x=S.units.find(u=>u.id===v);if(x&&x.hp>0&&!S.over)hurt(S,x,Math.max(1,Math.round(e.n)),S.units.find(u=>u.id===e.by),ev)}}\n// Exact damage with a readable breakdown.",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "function hurt(S,u,n,by,ev){",
+  "replace": "function hurt(S,u,n,by,ev){if(undying(S,u)){n=Math.min(n,u.hp-1);if(n<1){ev.push({k:'undying',id:u.id});return}}",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "ev.push({k:'shot',a:e.id,b:u.id,ow:1,to:u.h,face:e.face});hurt(S,u,dmg(S,e,u,e.h,{ow:1}).n,e,ev);",
+  "replace": "const par=canParry(e,u)?bounce(S,e,u):null;ev.push({k:'shot',a:e.id,b:u.id,ow:1,to:u.h,face:e.face,par});par?landed(S,par,ev):hurt(S,u,dmg(S,e,u,e.h,{ow:1}).n,e,ev);",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "face:u.face,ind:A.ind});hurt(S,d,pv.n,u,ev);if(A.pin&&",
+  "replace": "face:u.face,ind:A.ind,par});par?landed(S,par,ev):hurt(S,d,pv.n,u,ev);if(!par&&A.pin&&",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "if(!A.run)u.mv=0;ev.push({k:'shot'",
+  "replace": "if(!A.run)u.mv=0;const par=canParry(u,d)?bounce(S,u,d,tac==='supp'?.5:1):null;ev.push({k:'shot'",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": " if(tac==='supp'&&d.hp>0){",
+  "replace": " if(tac==='supp'&&!par&&d.hp>0){",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": " for(const s of splashOn(S,u,d))if(!S.over)hurt(",
+  "replace": " if(!par)for(const s of splashOn(S,u,d))if(!S.over)hurt(",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "if(pv.counter&&d.hp>0){ev.push({k:'shot',a:d.id,b:u.id,to:u.h,counter:1,face:d.face});hurt(S,u,pv.counter,d,ev)}",
+  "replace": "if((pv.counter||pv.cpar)&&d.hp>0&&u.hp>0&&!S.over){const par=pv.cpar?bounce(S,d,u,.5):null;ev.push({k:'shot',a:d.id,b:u.id,to:u.h,counter:1,face:d.face,par});par?landed(S,par,ev):hurt(S,u,pv.counter,d,ev)}",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "let c=0;if(left>0",
+  "replace": "let c=0,cpar=0;if(left>0",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "c=dmg(S,d,g,d.h,{counter:1}).n}return{...r,kill",
+  "replace": "const q=dmg(S,d,g,d.h,{counter:1});c=q.n;cpar=q.par||0}return{...r,cpar,kill",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "    if(tr==='shove')for(const e of tacT(S,u,h).units)",
+  "replace": "    if(tr==='lunge')for(const e of tacT(S,u,h).units){const q=preview(S,u,e,h,tr),D=T[e.t],m=Math.min(q.n,e.hp),v=ps+m/e.max*D.v*2.2+m*.35+(q.kill?D.v*1.5+3:0)+(e.h in S.flags?4:0)-1;if(v>bs){bs=v;bt=e;kind='atk';tq=tr}}\n    if(tr==='shove')for(const e of tacT(S,u,h).units)",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "shove:'Pick a neighbour to push back one hex.',",
+  "replace": "shove:'Pick a neighbour to push back one hex.',lunge:'Pick an enemy within 4 hexes. She dashes next to it and strikes.',",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "// ===== THE ENTRANCE: at the start of a battle",
+  "replace": "@@fencer.js@@// ===== THE ENTRANCE: at the start of a battle",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "function rpRibbon(life=.24){",
+  "replace": "function rpRibbon(life=.24,RIBP=RP0,RIBC=RC0){",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "const RIBP=[[",
+  "replace": "const RP0=[[",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "],RIBC=[[.75",
+  "replace": "],RC0=[[.75",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "rail(){tone(3200",
+  "replace": "fnDraw(){noise(.28,3200,7600,.13,'bandpass',0,3);tone(2400,3500,.3,.03,'triangle')},fnCut(k=1){noise(.17,1500,7800,.42*k,'bandpass',0,1.6)},fnHit(k=1){noise(.14,6800,900,.32*Math.min(1.4,k));tone(190,60,.2,.34*Math.min(1.5,k));tone(3100,2500,.3,.05,'triangle')},fnParry(k=1){[2950,4300,5650].forEach((f,i)=>tone(f,f*.985,.55-.1*i,.075*k,'triangle',i*.004));noise(.05,8000,3000,.35*k)},fnDash(){noise(.42,420,6200,.6,'bandpass',0,1.3);tone(130,420,.3,.12,'triangle')},fnFall(){tone(330,110,.8,.12,'triangle');noise(.5,1200,200,.2)},rail(){tone(3200",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": " if(M.sold){(SQUAD[u.t]||",
+  "replace": " if(u.t==='fencer')fnView(v,g,u.side);else if(M.sold){(SQUAD[u.t]||",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "g.scale.setScalar(isRp(u.t)?RPS:",
+  "replace": "g.scale.setScalar(v.fn?FNS:isRp(u.t)?RPS:",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "reaper:'<path d=\"M7 22 15 4\"/>",
+  "replace": "fencer:'<path d=\"M5 15 20 4\"/><path d=\"M6.500 10.500 10 15\"/>',reaper:'<path d=\"M7 22 15 4\"/>",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "v.M.sold?.34:HUGE",
+  "replace": "v.fn?.24:v.M.sold?.34:HUGE",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": ":p.kill?'':'<p>No return fire</p>'}",
+  "replace": ":p.cpar?'<p>Return fire: parried, and sent behind her</p>':p.par?'<p>She knocks every shot away. They hit whatever is behind her.</p>':p.kill?'':'<p>No return fire</p>'}",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "else if(e.k==='press'){",
+  "replace": "else if(e.k==='undying'){if(v){float(v.g.position.x,v.g.position.y+1.5,v.g.position.z,'Immortal','good');if(v.fn&&!v.fn.busy)v.fn.hurt=1;await wait(.2)}}\n else if(e.k==='press'){",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "else if(e.k==='rise')await reaperRevive(e);",
+  "replace": "else if(e.k==='lunge'){if(v)await fnLunge(v,e)}\n else if(e.k==='rise')await reaperRevive(e);",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "reaperStop(v.rp)}float(v.g.position.x,v.g.position.y+(v.rp?2.2:.9)",
+  "replace": "reaperStop(v.rp)}if(v.fn&&!v.fn.busy&&v.fn.g?.k!=='parry')v.fn.hurt=1;float(v.g.position.x,v.g.position.y+(v.rp?2.2:v.fn?1.35:.9)",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "else if(e.counter)float(P.x,P.y+1.2,P.z,'Return fire','warn');",
+  "replace": "else if(e.counter)float(P.x,P.y+(a.fn?1.5:1.2),P.z,a.fn?'Riposte':'Return fire','warn');",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": " if(isRp(a.t)){await reapShot(",
+  "replace": " if(e.par&&b.fn){await fnDeflect(a,b,P,Z,dx,dz,far,e.par);return}\n if(b.fn&&!b.fn.busy&&far<2&&a.fn){fnDo(b,'parry');float(Z.x,Z.y+1.5,Z.z,'Parry','good')}\n if(a.fn){await fnShot(a,b,P,Z,hit,dx,dz,far,e.counter);return}\n if(isRp(a.t)){await reapShot(",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "if(v.rp)return reaperDie(v);if(v.rot)",
+  "replace": "if(v.rp)return reaperDie(v);if(v.fn)return fnDie(v);if(v.rot)",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "reaperDo(v,'wake')}ui()}",
+  "replace": "reaperDo(v,'wake');if(v?.fn&&!u.acted)fnDo(v,'salute')}ui()}",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "  if(v.rp){reaperTick(v,d);",
+  "replace": "  if(v.fn){fnTick(v,d);if(v.fn.g||v.fn.hurt)live=true;else if(Q<2&&shF%3===0)ren.shadowMap.needsUpdate=true}\n  if(v.rp){reaperTick(v,d);",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "vp.y+=v.rp?2.3*RPS+.15:",
+  "replace": "vp.y+=v.rp?2.3*RPS+.15:v.fn?1.58:",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "const big={reaper:3.75,",
+  "replace": "const big={fencer:.92,reaper:3.75,",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "c.lookAt(0,isRp(t)?2.25:",
+  "replace": "c.lookAt(0,t==='fencer'?.56:isRp(t)?2.25:",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "parry:1,immortal:1,bare:1,",
+  "replace": "parry:1,immortal:1,bare:1,lim:1,",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "arm:0,v:28,foot:1,wild:1,pierce:1,parry:1",
+  "replace": "arm:0,v:60,foot:1,wild:1,pierce:1,parry:1",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "const SHOP={reaper:60,",
+  "replace": "const SHOP={fencer:60,reaper:60,",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "limited:'reaper",
+  "replace": "limited:'fencer reaper",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "RAR.limited.some(t=>own[t])",
+  "replace": "RAR.limited.some(t=>t!=='fencer'&&own[t])",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "BMAX=Object.keys(E.SHOP).reduce",
+  "replace": "BMAX=Object.keys(E.SHOP).filter(t=>t!=='fencer').reduce",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "k=v.M.sold?1.85:",
+  "replace": "k=v.fn?1.25:v.M.sold?1.85:",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "{if(v?.rp){reaperIdle(v,dt,i===POD.sel);",
+  "replace": "{if(v?.fn){fnTick(v,dt);if(i===POD.sel&&POD.fnSel!==v){POD.fnSel=v;fnDo(v,'salute')}else if(i!==POD.sel&&POD.fnSel===v)POD.fnSel=null}if(v?.rp){reaperIdle(v,dt,i===POD.sel);",
+  "fitsCurrentGame": false
+ },
+ {
+  "find": "const canSell=t=>",
+  "replace": "const canSell=t=>t!=='fencer'&&",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "for(const t in prog.own){if(!E.SHOP[t])continue;sortSpare(t)",
+  "replace": "for(const t in prog.own){if(!E.SHOP[t]||t==='fencer')continue;sortSpare(t)",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "all=Object.values(E.RAR).flat(),",
+  "replace": "all=Object.values(E.RAR).flat().filter(t=>t!=='fencer'||prog.own.fencer),",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "${E.RAR[r].filter(t=>prog.own[t]).length} of ${E.RAR[r].length}",
+  "replace": "${E.RAR[r].filter(t=>prog.own[t]).length} of ${E.RAR[r].filter(t=>t!=='fencer'||prog.own.fencer).length}",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "${E.RAR[r].map(t=>`<li",
+  "replace": "${E.RAR[r].filter(t=>t!=='fencer'||prog.own.fencer).map(t=>`<li",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "${Object.entries(E.T).map(([t,u])=>`<article>",
+  "replace": "${Object.entries(E.T).filter(([t])=>t!=='fencer'||prog.own.fencer).map(([t,u])=>`<article>",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "Object.assign(a,v);touch(a)",
+  "replace": "Object.assign(a,v);giftTo(a);touch(a)",
+  "fitsCurrentGame": true
+ },
+ {
+  "find": "const giftTo=a=>{",
+  "replace": "// THE FENCER belongs to bob3 alone. He always has her, in place of his weakest unit the first time. Anybody else who ends up with her loses her again, and gets back what she counted for\nconst isBob=a=>a.id==='amyartqs5ldf4m';\nfunction fencerTo(a){const p=a.prog;if(!p||a.del)return;p.got=Array.isArray(p.got)?p.got:[];const n=p.own.fencer|0;\n if(isBob(a)){if(n!==1){p.own.fencer=1;p.comp+=(1-n)*E.SHOP.fencer}if(!p.got.includes('fencer1')){p.got.push('fencer1');if(!p.army.includes('fencer')){let i=p.army.length;if(i>=E.MAXA)p.army.forEach((t,k)=>{if(i>=E.MAXA||E.T[t].v<E.T[p.army[i]].v)i=k});p.army[i]='fencer';if(Array.isArray(p.fit))p.fit[i]=[0,0,0]}}}\n else if(n||p.army.includes('fencer')){p.comp-=n*E.SHOP.fencer;for(const k of['own','lv','su','bl','full','gf','sf'])if(p[k])delete p[k].fencer;for(let i;(i=p.army.indexOf('fencer'))>=0;){p.army.splice(i,1);if(Array.isArray(p.fit))p.fit.splice(i,1)}if(!p.army.length){p.army=E.START.slice();p.fit=p.army.map(()=>[0,0,0])}p.got=p.got.filter(k=>k!=='fencer1')}}\nconst giftTo=a=>{fencerTo(a);",
+  "fitsCurrentGame": true
+ }
+]
