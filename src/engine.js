@@ -451,7 +451,7 @@ const TAC={
  spot:['Spot target','Mark an enemy in sight within 6 hexes. Everyone does 2 more damage to it this turn.'],
  smoke:['Smoke shell','Smoke on a hex and everything around it. Nothing can see through it until your next turn.'],
  rally:['Rally','A neighbour that has already acted may move and act again.'],
- lunge:['Lunge','Dash up to 3 hexes to an enemy and strike for 4 more damage, with no return fire. Overwatch is too slow to catch her.'],
+ lunge:['Lunge','Dash up to 3 hexes to an enemy and strike for 4 more damage, with no return fire. Every enemy in her way is hit too. Overwatch is too slow to catch her.'],
  drop:['Call paradrop','A rifle squad lands on any open hex of the map and can act next turn. Ready again every other turn.']};
 const TACS={aim:'pershing rail pz4 stug panther is2 tank td at sniper big zook missile hunter flame gunship strike lance stealth fort bunker tkill hmgs steel thund flak hmg mount sherman rifles mg guard flamer minig rocketh skyfort is3 matilda churchill r35 heavy twin jumbo assault titan storm mammoth behemoth',dash:'pion lancer jeep puma ambul small bike raider amph jump truck recov lift crane medic eng supply carrier pz2 half quad',spot:'signal recon scout',smoke:'karl lmort priest mortar hmort how mtank rocket rtank',rally:'officer general chief reaper reaper2',drop:'cmdr',lunge:'fencer'};
 const TOF={};for(const k in TACS)for(const t of TACS[k].split(' '))TOF[t]=k;const tacOf=t=>TOF[t]||null,CD=3;
@@ -461,6 +461,8 @@ const foeTac=S=>!!S.duel||S.d>=0&&S.turn>(S.d?0:1)&&tier(S.m)>=(S.d?4:8);
 // a side can have this many units on the map before no more paratroops come
 const DROPMAX=14,dropRoom=(S,side)=>live(S,side).filter(u=>u.t!=='supply').length<DROPMAX;
 // where a Lunge ends: the free hex beside the target that is nearest to him, or -1
+// every enemy on the ground that she runs through on the way to d, nearest first, and what it takes
+function lungeHits(S,u,d,from=u.h){const g=lungeTo(S,u,d,from);if(g<0||g===from)return[];const[x,z]=pos(from),[p,q]=pos(g),L=Math.hypot(p-x,q-z),ax=(p-x)/L,az=(q-z)/L;return live(S,1-u.side).filter(e=>e.id!==d.id&&!T[e.t].air&&!T[e.t].immortal).map(e=>{const[a,b]=pos(e.h),t=(a-x)*ax+(b-z)*az;return{u:e,t,w:Math.abs((a-x)*az-(b-z)*ax)}}).filter(o=>o.t>.1&&o.t<L-.05&&o.w<.9).sort((a,b)=>Math.abs(a.t-b.t)>.01?a.t-b.t:a.u.id-b.u.id).map(o=>{const n=dmg(S,u,o.u,from,{tac:'lunge'}).n;return{...o,n,kill:n>=o.u.hp&&!saved(o.u)}})}
 function lungeTo(S,u,d,from=u.h){const n=dist(from,d.h);if(n===1)return from;if(n>4||T[d.t].air||!los(S,from,d.h))return -1;const mn=mineSet(S,1-u.side),[x,z]=pos(from);let b=-1,bd=99;for(const g of NB[d.h]){if(g<0||dist(from,g)>3||at(S,g)||mn.has(g)||!TER[ch(S,g)][1]&&!(T[u.t].climb&&ch(S,g)==='M'))continue;const[p,q]=pos(g),k=Math.hypot(p-x,q-z);if(k<bd-.01){bd=k;b=g}}return b}
 function tacT(S,u,from=u.h){const k=tacOf(u.t),o={k,units:[],hexes:[]};if(!k||u.acted||u.tc||u.cd)return o;const E1=live(S,1-u.side);
  if(k==='aim'){if(!u.moved&&from===u.h)o.units=targets(S,u,from)}
@@ -471,7 +473,7 @@ function tacT(S,u,from=u.h){const k=tacOf(u.t),o={k,units:[],hexes:[]};if(!k||u.
  else if(k==='drop'){if(dropRoom(S,u.side))for(let h=0;h<N;h++)if(h!==from&&(!at(S,h)||h===u.h)&&TER[ch(S,h)][1]>0)o.hexes.push(h)}
  else if(k==='dash')o.hexes=[u.h];return o}
 function tactic(S,u,x,h){const k=tacOf(u.t),ev=[];u.tc=CD-(tr(u,'q')?1:0);if(k==='aim')return ev.concat(attack(S,u,x,k));
- if(k==='lunge'){const g=lungeTo(S,u,x);if(g!==u.h){ev.push({k:'lunge',id:u.id,h:g,b:x.id});u.h=g;u.moved=1}ev.push(...attack(S,u,x,k));if(u.hp>0&&!S.over)capture(S,u,ev);return ev}
+ if(k==='lunge'){const g=lungeTo(S,u,x);if(g!==u.h){const H=lungeHits(S,u,x);ev.push({k:'lunge',id:u.id,h:g,b:x.id,thru:H.map(o=>[o.u.id,+o.t.toFixed(2)])});u.h=g;u.moved=1;for(const o of H)if(!S.over)hurt(S,o.u,o.n,u,ev)}if(S.over||x.hp<=0){u.acted=1;u.mv=0;return ev}ev.push(...attack(S,u,x,k));if(u.hp>0&&!S.over)capture(S,u,ev);return ev}
  if(k==='dash'){u.acted=1;u.dash=1;u.mv+=6;ev.push({k:'dash',id:u.id});return ev}
  u.acted=1;u.ow=u.dig=0;if(k!=='spot'||!runs(u))u.mv=0;u.face=dirTo(u.h,x?x.h:h);ev.push({k:'face',id:u.id,face:u.face});
  if(k==='spot'){x.spot=1;ev.push({k:'spot',id:x.id})}
@@ -726,7 +728,7 @@ function aiStep(S,side){const M=MIS[S.m],mine=live(S,side),foe=live(S,1-side);if
      if(p.par&&FLAMES.has(u.t))s+=4;/* flamethrowers never learn */else if(p.dies)s-=A.v*2;else s-=p.counter/u.hp*A.v*.8;if(e.h in S.flags)s+=M.goal==='escort'?12:4;if(A.ind||A.splash)for(const g of NB[e.h]){const x=g>=0&&at(S,g);if(x&&x.side!==side&&(A.burst||!T[x.t].air))s+=A.burst?Math.min(x.hp,A.splash)*(x.hp<=A.splash?1.6:.8):2}
      if(side&&T[e.t].one)s+=16+n*2;if(isBoss(M,e.t))s+=n*1.2;if(s>bs){bs=s;bt=e;kind='atk';tq=null}
      if(tr==='aim'&&stay&&!u.moved){const q=preview(S,u,e,h,tr),m=Math.min(q.n,e.hp);let v=ps+m/e.max*D.v*2.2+m*.35+(e.h in S.flags?4:0)+(isBoss(M,e.t)?m*1.2:0)+(side&&D.one?16+m*2:0)-1;if(q.kill)v+=D.v*1.5+3;if(q.dies)v-=A.v*2;else v-=q.counter/u.hp*A.v*.8;if(v>bs){bs=v;bt=e;kind='atk';tq=tr}}}
-    if(tr==='lunge')for(const e of tacT(S,u,h).units){const q=preview(S,u,e,h,tr),D=T[e.t],m=Math.min(q.n,e.hp),v=ps+m/e.max*D.v*2.2+m*.35+(q.kill?D.v*1.5+3:0)+(e.h in S.flags?4:0)-1;if(v>bs){bs=v;bt=e;kind='atk';tq=tr}}
+    if(tr==='lunge')for(const e of tacT(S,u,h).units){const q=preview(S,u,e,h,tr),D=T[e.t],m=Math.min(q.n,e.hp),v=ps+m/e.max*D.v*2.2+m*.35+(q.kill?D.v*1.5+3:0)+(e.h in S.flags?4:0)-1+lungeHits(S,u,e,h).reduce((s,o)=>s+Math.min(o.n,o.u.hp)/o.u.max*T[o.u.t].v*2.2+(o.kill?T[o.u.t].v*1.5:0),0);if(v>bs){bs=v;bt=e;kind='atk';tq=tr}}
     if(A.fix)for(const x of fixable(S,u,h)){const s=ps+Math.min(4,x.max-x.hp)*T[x.t].v*.25;if(s>bs){bs=s;bt=x;kind='fix'}}}
    if(tr==='drop'&&drops(u)){const s=ps+drops(u)[1];if(s>bs){bs=s;bt=null;kind='drop'}}
    if(!best||bs>best.s)best={s:bs,u,h,bt,kind,rc,tq}}}
@@ -736,5 +738,5 @@ function aiStep(S,side){const M=MIS[S.m],mine=live(S,side),foe=live(S,1-side);if
   else if(kind==='fix')ev=ev.concat(repair(S,u,bt));
   else if(!u.acted){const n=foe.reduce((a,e)=>dist(e.h,u.h)<dist(a.h,u.h)?e:a);u.face=dirTo(u.h,n.h);ev.push({k:'face',id:u.id,face:u.face});ev=ev.concat(watch(S,u))}}
  if(u.done)delete u.again;return ev}
-return{FLAMES,TRAIT,trOk,redCost,redSum,redN,redHp,redD,redM,redR,redClean,runs,ASCMAX,ascCost,ascSum,ascHp,ascD,starBase,starCap,starMin,FKIND,FGRP,FNAME,FSELL,fitG,fitR,fitD,fitH,fitM,fitA,fitOk,fitClean,fitText,fitOn,rollAtt,mvOf,lvMv,star,ELITE,eCache,elite,wavePay,DROPMAX,dropRoom,EASE,dropUnit,isDef,waveOf,waveIn,waveDue,offer,dropText,takeDrop,heldWaves,SIDES,WTUNE,RAR,RARS,rarOf,SCRAP,CRATE,rollCrate,foeAtk,whyNot,splashOn,planted,maxR,armyPower,DUELT,kept,GONE,TAC,tacOf,tacT,tactic,arrivals,foeTac,OLD,LVMAX,STARLV,starCost,lvCost,lvHp,lvD,hasAir,tier,CI,MK,tkD,AA,might,size,ez,TK,isBoss,MAXA,START,SHOP,foes,waves,force,FORCE,FSK,free,ensure,UP,has,deploy,canPow,minable,layMine,limit,C,R,N,S3,T,TER,P,MIS,id,col,row,pos,NB,dist,dirTo,ch,elev,at,live,los,canHit,dmg,preview,reach,path,owRisk,owCover,start,move,attack,targets,watch,fixable,repair,power,endPlayer,endEnemy,aiStep,threat,mark,pvKey,pvStart,pvEnd,pvAct,pvHash}
+return{FLAMES,lungeHits,TRAIT,trOk,redCost,redSum,redN,redHp,redD,redM,redR,redClean,runs,ASCMAX,ascCost,ascSum,ascHp,ascD,starBase,starCap,starMin,FKIND,FGRP,FNAME,FSELL,fitG,fitR,fitD,fitH,fitM,fitA,fitOk,fitClean,fitText,fitOn,rollAtt,mvOf,lvMv,star,ELITE,eCache,elite,wavePay,DROPMAX,dropRoom,EASE,dropUnit,isDef,waveOf,waveIn,waveDue,offer,dropText,takeDrop,heldWaves,SIDES,WTUNE,RAR,RARS,rarOf,SCRAP,CRATE,rollCrate,foeAtk,whyNot,splashOn,planted,maxR,armyPower,DUELT,kept,GONE,TAC,tacOf,tacT,tactic,arrivals,foeTac,OLD,LVMAX,STARLV,starCost,lvCost,lvHp,lvD,hasAir,tier,CI,MK,tkD,AA,might,size,ez,TK,isBoss,MAXA,START,SHOP,foes,waves,force,FORCE,FSK,free,ensure,UP,has,deploy,canPow,minable,layMine,limit,C,R,N,S3,T,TER,P,MIS,id,col,row,pos,NB,dist,dirTo,ch,elev,at,live,los,canHit,dmg,preview,reach,path,owRisk,owCover,start,move,attack,targets,watch,fixable,repair,power,endPlayer,endEnemy,aiStep,threat,mark,pvKey,pvStart,pvEnd,pvAct,pvHash}
 })();
